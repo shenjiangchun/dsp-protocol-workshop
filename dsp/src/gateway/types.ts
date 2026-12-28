@@ -141,6 +141,8 @@ export interface GatewayOptions {
   jobStore?: JobStore;
   /** 下载链接的默认有效期，默认 24 小时。 */
   downloadTtlMs?: number;
+  /** 反向代理给的前缀（宿主契约 DSP_BASE_PATH）；下载与交付地址带上它，空串不带。 */
+  basePath?: string;
   /** 文件入参：上传（POST /dsp/files）与解析。给了才启用文件入参。 */
   files?: FileInputOptions;
 }

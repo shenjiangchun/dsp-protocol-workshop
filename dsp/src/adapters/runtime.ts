@@ -81,6 +81,8 @@ export interface RuntimeOptions {
   enumValues?: EnumValuesProvider;
   now?: () => Date;
   runId?: () => string;
+  /** 反向代理给的前缀（宿主契约 DSP_BASE_PATH）；下载与交付地址带上它。 */
+  basePath?: string;
 }
 
 export interface DebugInput {
@@ -322,6 +324,7 @@ export function createRuntime(options: RuntimeOptions): Runtime {
     policy: { anonymousAllowed: policy.anonymousAllowed, anonymousRate: policy.anonymousRate },
     recorder: ports.recorder,
     downloadTtlMs,
+    basePath: options.basePath ?? "",
     // 文件入参：工具端口里给了文件解析器才启用
     files: toolPorts.files === undefined ? undefined : { parser: toolPorts.files },
   });

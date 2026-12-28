@@ -243,6 +243,7 @@ export class McpTools {
         ownerId: caller.id,
         now: () => this.gateway.now(),
         defaultTtlMs: this.gateway.downloadTtlMs,
+        basePath: this.gateway.basePath ?? "",
       });
       const structured = delivered.kind === "json" && isPlainObject(delivered.value) ? delivered.value : {};
       const fresh = !outcome.cached;

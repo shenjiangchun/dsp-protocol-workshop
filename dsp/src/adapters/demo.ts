@@ -227,6 +227,8 @@ export function createDemoToolPorts(now: () => Date = (): Date => new Date()): T
 export interface DemoRuntimeOptions {
   now?: () => Date;
   users?: FakeUsers;
+  /** 反向代理给的前缀（宿主契约 DSP_BASE_PATH）；下载链接带上它。 */
+  basePath?: string;
 }
 
 /** 一个装好的演示运行期（内存端口、真正的编译器与演示环境、演示数据）。 */
@@ -248,7 +250,8 @@ export function createDemoRuntime(options: DemoRuntimeOptions = {}): Runtime {
     },
     compiler: createCompiler(DEMO_ENV),
     policy: { anonymousAllowed: false, sandboxVerified: true },
-    toolsOptions: { textRender: { fileUrl: (ref) => `${FILES_PREFIX}${ref.handle}` } },
+    basePath: options.basePath ?? "",
+    toolsOptions: { textRender: { fileUrl: (ref) => `${options.basePath ?? ""}${FILES_PREFIX}${ref.handle}` } },
     now,
   });
 }
@@ -272,10 +275,10 @@ export interface DemoHandle {
 }
 
 /** 起本机演示：装好运行期、保存并激活演示协议、在 127.0.0.1 上监听。端口默认 8787。 */
-export async function startDemo(options: { port?: number; now?: () => Date } = {}): Promise<DemoHandle> {
-  const runtime = createDemoRuntime({ now: options.now });
+export async function startDemo(options: { port?: number; now?: () => Date; basePath?: string } = {}): Promise<DemoHandle> {
+  const runtime = createDemoRuntime({ now: options.now, basePath: options.basePath });
   await deployDemos(runtime);
   await runtime.gateway.recoverJobs();
-  const server = await startDemoServer(runtime.gateway, options.port ?? DEMO_PORT);
+  const server = await startDemoServer(runtime.gateway, options.port ?? DEMO_PORT, { basePath: options.basePath ?? "" });
   return { runtime, server, close: () => server.close() };
 }

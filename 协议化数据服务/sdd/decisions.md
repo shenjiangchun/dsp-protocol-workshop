@@ -199,4 +199,6 @@
 | D145 | 对接缺陷 P0-4：宿主契约——SessionPort 进 platform/session.ts（契约文件，守卫白名单加它）；控制台会话全走端口；DSP_SESSION_COOKIE / DSP_BASE_PATH / DSP_TRUST_PROXY；部署形态按报告建议 A（独立 Node + nginx 反代 SSO 透传） | 开发 | SSO 发 Cookie 与页面跳转属于平台宿主 |
 | D146 | 边界版本化：ports.ts / session.ts 只做向后兼容增量，破坏性变更升版本并同步基线；本地可跟随契约变更更新 intranet 桩签名与接法文档，不做对接实现 | 开发 | 改契约必须回本地发版，内网基线才不失效 |
 | D147 | 对接缺陷 P0-5 / P0-6 核实：DDL 迁移与产物下载代理 DSP 侧早已就绪（migrations/dsp_tables.sql + harness 内核迁移 SQL；GET /dsp/files/{handle} 鉴权 + 时效 + 归属 + 流式）；本轮重新生成核对、补文档 | 开发 | 评估报告按文档判断（本机无源码） |
+| D148 | 探索性测试发现两处真实缺陷：① 宿主前缀下下载/交付地址缺前缀（deliver.ts 硬编码 FILES_PREFIX）→ GatewayOptions.basePath 贯通网关与 MCP 交付；② 前缀下上传被当 JSON 解析（http-server 按裸路径判 raw）→ toGatewayRequest 等支持 basePath。另修文档漂移：表 3-14 十七个端口 → 二十二个端口契约，表 3-18 补 session.ts，架构测试表述与演示图过时句一并改 | 开发 | 宿主契约 13 项实测全过；intranet 启动 CheckEnv 未对接时按设计 fail-closed；Git Bash 路径转换被配置守卫正确拒绝 |
+| D148 | 探索性测试发现两处真实缺陷：① 宿主前缀下下载/交付地址缺前缀（deliver.ts 硬编码 FILES_PREFIX）→ GatewayOptions.basePath 贯通网关与 MCP 交付；② 前缀下上传被当 JSON 解析（http-server 按裸路径判 raw）→ toGatewayRequest 等支持 basePath。另修文档漂移：表 3-14 十七个端口 → 二十二个端口契约，表 3-18 补 session.ts，架构测试表述与演示图过时句一并改 | 开发 | 宿主契约 13 项实测全过；intranet 启动 CheckEnv 未对接时按设计 fail-closed；Git Bash 路径转换被配置守卫正确拒绝 |
 

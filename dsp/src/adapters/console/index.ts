@@ -165,6 +165,7 @@ export async function createConsoleState(options: ConsoleOptions = {}): Promise<
     now,
     ...(enumValues === undefined ? {} : { enumValues }),
     // 下载链接带宿主前缀（宿主契约 DSP_BASE_PATH）；空串时与默认相对路径一样
+    basePath: platform.basePath,
     toolsOptions: { textRender: { fileUrl: (ref) => `${platform.basePath}${FILES_PREFIX}${encodeURIComponent(ref.handle)}` } },
   });
   const dialogueParts = await dialogueOf(options, platform);
@@ -235,7 +236,7 @@ async function dialogueOf(options: ConsoleOptions, platform: Platform): Promise<
 export async function startConsole(options: ConsoleOptions & { port?: number } = {}): Promise<ConsoleHandle> {
   const state = await createConsoleState(options);
   const gateway = createConsoleGateway(state);
-  const server = await startDemoServer(gateway, options.port ?? DEMO_PORT);
+  const server = await startDemoServer(gateway, options.port ?? DEMO_PORT, { basePath: state.platform.basePath });
   const storage: StorageInfo = state.platform.storage;
   // 演示数据种完再开始计时：已有的定时任务由第一次对账登记上
   await state.scheduler?.start();

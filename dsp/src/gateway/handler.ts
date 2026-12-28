@@ -96,6 +96,11 @@ export class Gateway {
     return this.options.downloadTtlMs ?? DEFAULT_DOWNLOAD_TTL_MS;
   }
 
+  /** 反向代理给的前缀（宿主契约 DSP_BASE_PATH）；空串表示没有。 */
+  get basePath(): string {
+    return this.options.basePath ?? "";
+  }
+
   now(): Date {
     return (this.options.now ?? (() => new Date()))();
   }
@@ -236,6 +241,7 @@ export class Gateway {
         ownerId: caller.id,
         now: () => this.now(),
         defaultTtlMs: this.downloadTtlMs,
+        basePath: this.options.basePath ?? "",
       });
       const response = this.toResponse(delivered, outcome, headers);
       const fresh = !outcome.cached;

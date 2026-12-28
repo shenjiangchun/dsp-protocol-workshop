@@ -164,6 +164,8 @@ export interface DeliverInput {
   ownerId: string;
   now: () => Date;
   defaultTtlMs: number;
+  /** 反向代理给的前缀（宿主契约 DSP_BASE_PATH）；下载地址带上它，空串不带。 */
+  basePath: string;
 }
 
 export type Delivered =
@@ -171,10 +173,10 @@ export type Delivered =
   | { kind: "content"; body: string | Uint8Array; media: string; filename?: string }
   | { kind: "redirect"; handle: string; location: string; name: string };
 
-function descriptorOf(owned: OwnedFile): FileDescriptor {
+function descriptorOf(input: DeliverInput, owned: OwnedFile): FileDescriptor {
   return {
     handle: owned.handle,
-    url: `${FILES_PREFIX}${encodeURIComponent(owned.handle)}`,
+    url: `${input.basePath}${FILES_PREFIX}${encodeURIComponent(owned.handle)}`,
     name: owned.name,
     media: owned.media,
     size: owned.size,
@@ -219,7 +221,7 @@ export async function deliver(input: DeliverInput): Promise<Delivered> {
     const product = resolveProduct(outputs, output);
     if (output.as === "download") {
       const owned = await prepareDownload(input, output, product);
-      return { kind: "redirect", handle: owned.handle, location: descriptorOf(owned).url, name: owned.name };
+      return { kind: "redirect", handle: owned.handle, location: descriptorOf(input, owned).url, name: owned.name };
     }
     if (output.as === "content") return contentReply(input, output, product);
     return { kind: "json", value: inlineValue(product) };
@@ -231,10 +233,10 @@ export async function deliver(input: DeliverInput): Promise<Delivered> {
     if (output.as === "content") continue;
     const product = resolveProduct(outputs, output);
     if (output.as === "download") {
-      value[output.name] = descriptorOf(await prepareDownload(input, output, product));
+      value[output.name] = descriptorOf(input, await prepareDownload(input, output, product));
     } else if (product.type === "file" && isFileRef(product.value)) {
       const owned = input.files.register(product.value, input.ownerId, output.ttlMs ?? input.defaultTtlMs, input.now());
-      value[output.name] = descriptorOf(owned);
+      value[output.name] = descriptorOf(input, owned);
     } else {
       value[output.name] = inlineValue(product);
     }

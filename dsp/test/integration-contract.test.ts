@@ -14,6 +14,10 @@ import { consoleSemanticsPort } from "../src/adapters/console/semantics.ts";
 import { createConsoleGateway } from "../src/adapters/console/router.ts";
 import type { ConsoleState } from "../src/adapters/console/state.ts";
 import type { GatewayRequest } from "../src/gateway/types.ts";
+import { FileRegistry, deliver } from "../src/gateway/deliver.ts";
+import type { DeliverInput } from "../src/gateway/deliver.ts";
+import type { Plan } from "../src/protocol/plan.ts";
+import type { FileRef, Product } from "../src/core/types.ts";
 import { FakePermissionPort, FakeQueryPort, expectDsp, makeCall, makeRuntime, makeStep, ordersTable, queryWithTables, rowsTable } from "./tools-helpers.ts";
 
 // ───────────── 步骤与请求 ─────────────
@@ -228,5 +232,31 @@ describe("D145：控制台会话与宿主契约", () => {
     const gateway = createConsoleGateway({ basePath: "/dsp", trustProxy: false } as unknown as ConsoleState);
     const out = await gateway.handle(request("/dsp/mcp", { method: "POST", headers: { host: "evil.example.com" } }));
     assert.equal(out.status, 403);
+  });
+
+  test("下载与交付地址带宿主前缀：API 的 download 输出、returns 跳转都带上", async () => {
+    const files = new FileRegistry();
+    const product: Product = { name: "out", type: "file", value: { handle: "h-1", name: "导出.xlsx", media: "application/octet-stream", size: 3 } };
+    const plan = { outputs: [{ name: "out", as: "download", from: "s" }] } as unknown as Plan;
+    const base: DeliverInput = {
+      plan,
+      outputs: { out: product },
+      artifacts: { async put(req) { return { handle: "h-2", name: req.name, media: req.media, size: 0 }; }, async get() { return new Uint8Array(); } },
+      files,
+      ownerId: "u-1",
+      now: () => new Date("2026-01-02T03:04:05.000Z"),
+      defaultTtlMs: 60_000,
+      basePath: "/dsp",
+    };
+    const json = await deliver(base);
+    assert.equal(json.kind, "json");
+    const descriptor = (json.value as Record<string, { url: string }>).out;
+    assert.equal(descriptor?.url, "/dsp/dsp/files/h-1");
+    const redirect = await deliver({ ...base, returns: "out" });
+    assert.equal(redirect.kind, "redirect");
+    assert.equal((redirect as { location: string }).location, "/dsp/dsp/files/h-1");
+    // 没有前缀时还是原来的相对路径
+    const plain = await deliver({ ...base, basePath: "" });
+    assert.equal(((plain as { value: Record<string, { url: string }> }).value).out?.url, "/dsp/files/h-1");
   });
 });

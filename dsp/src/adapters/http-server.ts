@@ -144,15 +144,16 @@ function tooLarge(limit: number): GatewayResponse {
 export type Converted = { kind: "request"; request: GatewayRequest } | { kind: "response"; response: GatewayResponse };
 
 /** 把 Node 的请求转成网关请求；请求体读不了时直接给出错误响应。 */
-export async function toGatewayRequest(req: IncomingMessage, res: ServerResponse): Promise<Converted> {
+export async function toGatewayRequest(req: IncomingMessage, res: ServerResponse, options: { basePath?: string } = {}): Promise<Converted> {
   const method = (req.method ?? "GET").toUpperCase();
   const url = new URL(req.url ?? "/", `http://${DEMO_HOST}`);
   let body: unknown;
   if (method === "GET" || method === "HEAD") {
     req.resume();
   } else {
-    // 上传文件的请求体是原始字节，不按 JSON 解析
-    const upload = method === "POST" && url.pathname === UPLOAD_PATH;
+    // 上传文件的请求体是原始字节，不按 JSON 解析。挂在前缀后面时路径是 <前缀>/dsp/files。
+    const base = options.basePath ?? "";
+    const upload = method === "POST" && (url.pathname === UPLOAD_PATH || url.pathname === `${base}${UPLOAD_PATH}`);
     const outcome = await readBody(req, normalizeHeaders(req.headers), MAX_BODY_BYTES, upload);
     if (!outcome.ok) return { kind: "response", response: outcome.response };
     body = outcome.body;
@@ -221,13 +222,13 @@ export function sendStream(res: ServerResponse, out: StreamResponse): void {
 }
 
 /** 建一个 Node http 服务。调用方自己 listen；本机演示用 startDemoServer。 */
-export function createHttpServer(gateway: GatewayLike): Server {
+export function createHttpServer(gateway: GatewayLike, options: { basePath?: string } = {}): Server {
   return createServer((req, res) => {
     // 客户端中途断开后，往这个响应上写会报错；连接已经不在了，无事可做。
     res.on("error", () => {});
     void (async () => {
       try {
-        const converted = await toGatewayRequest(req, res);
+        const converted = await toGatewayRequest(req, res, options);
         const out = converted.kind === "response" ? converted.response : await gateway.handle(converted.request);
         // 流式响应不能缓冲成一个正文，交给 sendStream
         if (isStream(out)) sendStream(res, out);
@@ -251,8 +252,8 @@ export function closeServer(server: Server): Promise<void> {
 }
 
 /** 起一个本机演示服务：只监听 127.0.0.1，端口默认随机。 */
-export async function startDemoServer(gateway: GatewayLike, port = 0): Promise<DemoServer> {
-  const server = createHttpServer(gateway);
+export async function startDemoServer(gateway: GatewayLike, port = 0, options: { basePath?: string } = {}): Promise<DemoServer> {
+  const server = createHttpServer(gateway, options);
   await new Promise<void>((resolve, reject) => {
     const onError = (err: Error): void => {
       server.off("listening", onListening);

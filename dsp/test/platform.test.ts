@@ -154,6 +154,21 @@ test("内网模式装配（接库）：演示查询端口不装，没接的端�
       assert.ok(platform.envSource !== undefined, "校验环境由内网给");
       await assert.rejects((platform.envSource as () => Promise<unknown>)(), /未对接：校验环境/);
       await assert.rejects(Promise.resolve(platform.catalog?.(new Date())), /未对接：给模型的环境信息/);
+      // 宿主契约（决策 D145）：会话端口装好了（认人交给单点登录鉴权器，登录与登出在平台完成），Cookie 名与前缀按装配选项传下来
+      assert.equal(await platform.session.currentUser({ scheme: "sso", headers: {}, cookies: {} }), null, "鉴权没接上时会话同样认不出人");
+      assert.equal(platform.session.login, undefined, "内网会话没有页面登录（单点登录）");
+      assert.equal(platform.session.logout, undefined);
+      assert.equal(platform.sessionCookie, "dsp_session");
+      assert.equal(platform.basePath, "");
+      assert.equal(platform.trustProxy, false);
+      const hosted = await createPlatform({ mode: "intranet", mysqlUrl: URL_, artifactDir: join(dir, "b"), compile: async () => ({ errors: [] }), env: { DEPLOY_ENV: "dev" }, sessionCookie: "hwsso_login", basePath: "/dsp", trustProxy: true });
+      try {
+        assert.equal(hosted.sessionCookie, "hwsso_login");
+        assert.equal(hosted.basePath, "/dsp");
+        assert.equal(hosted.trustProxy, true);
+      } finally {
+        await hosted.close();
+      }
     } finally {
       await platform.close();
     }

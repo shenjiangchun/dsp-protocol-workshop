@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 场景九：上传文件作为入参。调用方上传一份客户名单（CSV 或 Excel），
+     平台解析成表格，在 formula 里与数据库查出的销售数据关联。
+     名单里的列默认按字符串处理，需要数字时在入参上声明 fields。 -->
+<protocol xmlns="urn:dsp:protocol:2" id="sales.customer.match">
+
+  <meta name="客户名单销售比对" description="上传客户名单，返回其中每个客户近 N 个月的销售额" tags="销售,名单"/>
+
+  <intent>
+    <question>这批客户最近买了多少？</question>
+  </intent>
+
+  <inputs>
+    <param name="roster" type="file" label="客户名单" required="true"
+           accept="text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+           fields="customer_id:string,customer_name:string"/>
+    <param name="months" type="integer" label="统计月数" default="12" range="1,24"/>
+  </inputs>
+
+  <flow>
+    <!-- 平台只读入口单次最多一万行：客户数更多时用 repeat 分批 -->
+    <step id="sales" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s">
+      <sql><![CDATA[
+        SELECT customer_id, SUM(sales_amt) AS sales_amt
+        FROM   dwd_sales_di
+        WHERE  sale_date >= add_months(current_date, -{{ inputs.months }})
+        GROUP  BY customer_id
+      ]]></sql>
+    </step>
+
+    <step id="matched" tool="formula" from="inputs.roster,sales">
+      <join left="inputs.roster" right="sales" on="customer_id" type="left"/>
+      <sort by="sales_amt desc"/>
+    </step>
+  </flow>
+
+  <outputs>
+    <output name="items" from="matched"/>
+  </outputs>
+
+  <expose>
+    <api method="POST" path="/v1/sales/customer-match" rate="30/min"/>
+  </expose>
+
+</protocol>

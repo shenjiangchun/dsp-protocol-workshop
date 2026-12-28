@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 场景三：报告。同一份数据依次产出 Markdown、HTML 页面与 PDF。
+     模板语法与 SQL 里的一样：{{ 表达式 }} 求值输出并转义，{{#each}} 循环。
+     只有已登记的助手函数（如 md）能产出不转义的 HTML。 -->
+<protocol xmlns="urn:dsp:protocol:2" id="sales.region.summary.report">
+
+  <meta name="各大区销售汇总报告" description="生成带走势图的销售汇总报告，可读 Markdown、网页或 PDF" tags="销售,报告"/>
+
+  <intent>
+    <question>给我一份各大区销售汇总报告。</question>
+    <paraphrase>大区销售周报</paraphrase>
+  </intent>
+
+  <inputs>
+    <param name="months" type="integer" label="统计月数" default="12" range="1,24"/>
+  </inputs>
+
+  <flow>
+    <step id="base" tool="protocol" timeout="40s">
+      <call id="sales.region.summary" alias="stable"/>
+      <arg name="months">{{ inputs.months }}</arg>
+      <out name="items"/>
+    </step>
+
+    <step id="monthly" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s">
+      <sql><![CDATA[
+        SELECT region_code, month, SUM(sales_amt) AS sales_amt
+        FROM   dws_sales_region_monthly
+        WHERE  month >= add_months(current_date, -{{ inputs.months }})
+        GROUP  BY region_code, month
+      ]]></sql>
+    </step>
+
+    <!-- 走势图：模板就是带表达式的 ECharts 选项，值只能是数据，不能是函数 -->
+    <step id="trend" tool="render" to="png" from="monthly" timeout="10s">
+      <out name="out" type="file" media="image/png"/>
+      <opt name="width"  value="1280"/>
+      <opt name="height" value="640"/>
+      <template><![CDATA[{
+        "title": { "text": "各大区销售额走势" },
+        "tooltip": {},
+        "legend": {},
+        "grid": { "left": 56, "right": 24, "top": 56, "bottom": 32 },
+        "xAxis": { "type": "category", "data": {{ seriesBy(monthly, "month", "sales_amt", "region_code").categories }} },
+        "yAxis": { "type": "value", "axisLabel": { "formatter": "{value}" } },
+        "series": {{ seriesBy(monthly, "month", "sales_amt", "region_code").series }}
+      }]]></template>
+    </step>
+
+    <!-- Markdown 正文 -->
+    <step id="report" tool="render" to="md" from="base,trend">
+      <out name="out" type="text" media="text/markdown"/>
+      <template><![CDATA[
+# 各大区销售汇总（近 {{ inputs.months }} 个月）
+
+生成时间：{{ date(ctx.now, "YYYY-MM-DD HH:mm") }}
+
+| 大区 | 销售额 | 目标 | 达成率 | 同比 |
+| --- | ---: | ---: | ---: | ---: |
+{{#each base}}
+| {{ region_code }} | {{ num(amount, "#,##0") }} | {{ num(target, "#,##0") }} | {{ pct(attainment) }} | {{ pct(yoy) }} |
+{{/each}}
+
+![各大区销售额走势]({{ image(trend) }})
+      ]]></template>
+    </step>
+
+    <!-- 网页：套平台版式分片，Markdown 由 md 助手转成 HTML 片段 -->
+    <step id="page" tool="render" to="html" from="report">
+      <in  name="doc" from="report"/>
+      <out name="out" type="text" media="text/html"/>
+      <template><![CDATA[
+{{> layout title="各大区销售汇总报告" }}
+<article class="report">
+  <h1>各大区销售汇总报告</h1>
+  {{ md(doc) }}
+</article>
+      ]]></template>
+    </step>
+
+    <!-- PDF：由网页转换而来，走渲染端口 -->
+    <step id="pdf" tool="render" to="pdf" from="page">
+      <in  name="doc" from="page"/>
+      <out name="out" type="file" media="application/pdf"/>
+      <opt name="orientation" value="portrait"/>
+      <opt name="pageSize" value="A4"/>
+    </step>
+  </flow>
+
+  <outputs>
+    <output name="report" from="report.out" as="content"/>
+    <output name="page"   from="page.out"   as="content"/>
+    <output name="pdf"    from="pdf.out"    as="download" filename="各大区销售汇总报告.pdf" ttl="7d"/>
+  </outputs>
+
+  <expose>
+    <api method="GET" path="/v1/sales/region-summary/report.md" returns="report"/>
+    <api method="GET" path="/v1/sales/region-summary/report"    returns="page"/>
+    <api method="GET" path="/v1/sales/region-summary/report.pdf" returns="pdf"/>
+  </expose>
+
+</protocol>

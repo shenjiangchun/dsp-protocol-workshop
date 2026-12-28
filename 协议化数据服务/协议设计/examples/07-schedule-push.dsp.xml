@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 场景七：定时推送。定时触发没有调用者，以服务负责人的身份运行，每次触发前校验负责人仍有效。
+     每周一早上七点生成 Markdown 报告，推送到一个即时消息机器人的地址。
+     推送地址的密钥由平台保管，协议里只写引用。 -->
+<protocol xmlns="urn:dsp:protocol:2" id="sales.region.summary.weekly">
+
+  <meta name="大区销售周报推送" description="每周一早上生成各大区销售汇总，并推送到项目群" tags="销售,报告,推送"/>
+
+  <inputs>
+    <param name="months" type="integer" label="统计月数" default="12" range="1,24"/>
+  </inputs>
+
+  <flow>
+    <step id="base" tool="protocol" timeout="40s">
+      <call id="sales.region.summary" alias="stable"/>
+      <arg name="months">{{ inputs.months }}</arg>
+      <out name="items"/>
+    </step>
+
+    <step id="report" tool="render" to="md" from="base">
+      <out name="out" type="text" media="text/markdown"/>
+      <template><![CDATA[
+## 大区销售周报（近 {{ inputs.months }} 个月）
+
+| 大区 | 销售额 | 达成率 | 同比 |
+| --- | ---: | ---: | ---: |
+{{#each base}}
+| {{ region_code }} | {{ num(amount, "#,##0") }} | {{ pct(attainment) }} | {{ pct(yoy) }} |
+{{/each}}
+      ]]></template>
+    </step>
+  </flow>
+
+  <outputs>
+    <output name="report" from="report.out"/>
+  </outputs>
+
+  <expose>
+    <schedule cron="0 7 * * 1" tz="Asia/Shanghai">
+      <arg name="months">12</arg>
+      <deliver url="https://im.example.com/hooks/sales-report" cred="secret:SALES_REPORT_BOT" body="report"/>
+    </schedule>
+  </expose>
+
+</protocol>

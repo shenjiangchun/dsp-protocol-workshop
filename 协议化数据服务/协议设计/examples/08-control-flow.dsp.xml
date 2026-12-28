@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 场景八：分支、并发与循环。
+     choose 按入参决定按季还是按月，两个分支都是数据源 SQL；条件表达式写在 test 元素的正文里。
+     parallel 让两个维度同时汇总；forEach 对每个大区调一次接口。
+     循环的产物在循环外是数组，用 formula 的 unnest 展开成表格，不需要脚本。 -->
+<protocol xmlns="urn:dsp:protocol:2" id="sales.region.breakdown">
+
+  <meta name="各大区销售拆解" description="按大区与渠道拆解销售额，并带出每个大区的备注" tags="销售"/>
+
+  <intent>
+    <question>各大区、各渠道的销售额是多少？</question>
+  </intent>
+
+  <inputs>
+    <param name="months" type="integer" label="统计月数" default="12" range="1,36"/>
+  </inputs>
+
+  <flow>
+    <choose>
+      <when>
+        <test><![CDATA[ inputs.months > 12 ]]></test>
+        <step id="series" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s">
+          <sql><![CDATA[
+            SELECT region_code, channel_code, year(sale_date) AS year, quarter(sale_date) AS period, SUM(sales_amt) AS sales_amt
+            FROM   dwd_sales_di
+            WHERE  sale_date >= add_months(current_date, -{{ inputs.months }})
+            GROUP  BY region_code, channel_code, year, quarter
+          ]]></sql>
+        </step>
+      </when>
+      <otherwise>
+        <step id="series" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s">
+          <sql><![CDATA[
+            SELECT region_code, channel_code, year(sale_date) AS year, month(sale_date) AS period, SUM(sales_amt) AS sales_amt
+            FROM   dwd_sales_di
+            WHERE  sale_date >= add_months(current_date, -{{ inputs.months }})
+            GROUP  BY region_code, channel_code, year, month
+          ]]></sql>
+        </step>
+      </otherwise>
+    </choose>
+
+    <parallel>
+      <branch name="byRegion">
+        <step id="byRegion" tool="formula" from="series">
+          <aggregate by="region_code">
+            <column func="sum" field="sales_amt" as="sales_amt"/>
+          </aggregate>
+          <sort by="sales_amt desc"/>
+        </step>
+      </branch>
+      <branch name="byChannel">
+        <step id="byChannel" tool="formula" from="series">
+          <aggregate by="channel_code">
+            <column func="sum" field="sales_amt" as="sales_amt"/>
+          </aggregate>
+          <sort by="sales_amt desc"/>
+        </step>
+      </branch>
+    </parallel>
+
+    <!-- 对每个大区调一次内部接口取备注。当前项是 item。密钥由平台保管 -->
+    <forEach over="byRegion" maxIterations="50" concurrency="4">
+      <step id="note" tool="http" timeout="5s" onError="skip">
+        <request method="GET" url="https://wiki.internal.example.com/api/notes">
+          <param name="region">{{ item.region_code }}</param>
+        </request>
+        <auth cred="secret:WIKI_TOKEN"/>
+      </step>
+    </forEach>
+
+    <!-- 循环外：note 是每一轮产物对象组成的数组。先展开成行，再展开返回值里的数组 -->
+    <step id="notes" tool="formula" from="note">
+      <unnest/>
+      <unnest field="data"/>
+      <select>
+        <col name="regionCode" as="region_code"/>
+        <col name="summary"    as="note"/>
+      </select>
+    </step>
+  </flow>
+
+  <outputs>
+    <output name="byRegion"  from="byRegion"/>
+    <output name="byChannel" from="byChannel"/>
+    <output name="notes"     from="notes"/>
+  </outputs>
+
+  <expose>
+    <api method="GET" path="/v1/sales/region-breakdown" rate="60/min"/>
+  </expose>
+
+</protocol>

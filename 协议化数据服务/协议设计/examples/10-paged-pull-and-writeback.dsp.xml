@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 场景十：分页拉取与回写。repeat 反复调用订单接口，轮次是 i，直到对方说没有下一页；
+     每一轮的返回值用 formula 展开并汇总；用 expr 拼出对方要求的报文；再写回对方系统。
+     写操作必须声明 effect="write"：含写操作的版本不能激活，也不能注册为 MCP 工具。 -->
+<protocol xmlns="urn:dsp:protocol:2" id="erp.orders.daily">
+
+  <meta name="订单日汇总回写" description="分页拉取 ERP 当日订单，按大区汇总后回写到 ERP 的报表接口" tags="订单,集成"/>
+
+  <inputs>
+    <param name="bizDate" type="date" label="业务日期" required="true"/>
+  </inputs>
+
+  <flow>
+    <repeat maxIterations="50">
+      <until><![CDATA[ page.hasMore == false ]]></until>
+      <step id="page" tool="http" timeout="8s" retry="2" retryOn="timeout,5xx">
+        <request method="GET" url="https://erp.internal.example.com/api/orders">
+          <param name="bizDate">{{ inputs.bizDate }}</param>
+          <param name="pageNo">{{ i + 1 }}</param>
+          <param name="pageSize">500</param>
+        </request>
+        <auth cred="secret:ERP_API_KEY"/>
+        <out name="out" type="json" fields="data:array,hasMore:boolean"/>
+      </step>
+    </repeat>
+
+    <step id="orders" tool="formula" from="page">
+      <unnest/>
+      <unnest field="data"/>
+      <aggregate by="regionCode">
+        <column func="sum" field="amount" as="order_amt"/>
+      </aggregate>
+      <select>
+        <col name="regionCode" as="region_code"/>
+        <col name="order_amt"/>
+      </select>
+    </step>
+
+    <!-- expr：对一个表达式求值，产出 JSON。表格在表达式里是行数组 -->
+    <step id="report" tool="expr" from="orders">
+      <out name="out" type="json"/>
+      <expr><![CDATA[{ bizDate: inputs.bizDate, generatedAt: ctx.now, regions: orders }]]></expr>
+    </step>
+
+    <!-- 写操作：含 write 的版本不能激活，仅供演示与调试 -->
+    <step id="writeback" tool="http" from="report" timeout="10s">
+      <request method="POST" url="https://erp.internal.example.com/api/reports" effect="write"/>
+      <auth cred="secret:ERP_API_KEY"/>
+      <body>{{ json(report) }}</body>
+    </step>
+  </flow>
+
+  <outputs>
+    <output name="items"  from="orders"/>
+    <output name="report" from="report"/>
+  </outputs>
+
+  <expose>
+    <api method="POST" path="/v1/erp/orders-daily" rate="6/min"/>
+  </expose>
+
+</protocol>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 场景五：调用外部接口，并把触发者的登录 Cookie 带给内部系统。
+     接口入站用单点登录；http 步骤写 cred="caller:cookie"，协议里只有引用，不出现任何凭据的值。
+     地址的协议与主机必须是字面量。外部返回的嵌套 JSON 用 formula 的 unnest 展开成表格，不需要脚本。 -->
+<protocol xmlns="urn:dsp:protocol:2" id="crm.region.tickets">
+
+  <meta name="各大区工单与销售目标" description="按大区列出工单数量，并带出对应的销售目标" tags="工单,销售"/>
+
+  <intent>
+    <question>各大区的工单数量和销售目标分别是多少？</question>
+  </intent>
+
+  <inputs>
+    <param name="region" type="enum" source="d.region.code" label="大区" required="true"/>
+  </inputs>
+
+  <flow>
+    <step id="tickets" tool="http" timeout="8s" retry="2" retryOn="timeout,5xx">
+      <request method="GET" url="https://crm.internal.example.com/api/v1/tickets">
+        <param  name="region">{{ inputs.region }}</param>
+        <header name="X-Request-Id">{{ ctx.requestId }}</header>
+      </request>
+      <auth cred="caller:cookie"/>
+      <out name="out" type="json" fields="data:array"/>
+    </step>
+
+    <step id="ticketRows" tool="formula" from="tickets">
+      <unnest field="data"/>
+      <select>
+        <col name="regionCode"  as="region_code"/>
+        <col name="closedCount" as="closed"/>
+        <col name="openCount"   as="open"/>
+      </select>
+    </step>
+
+    <step id="target" tool="sql" datasource="dw_sales" maxRows="500" timeout="10s">
+      <sql><![CDATA[
+        SELECT region_code, target_amt
+        FROM   dim_sales_target
+        WHERE  year = year(current_date)
+      ]]></sql>
+    </step>
+
+    <step id="result" tool="formula" from="ticketRows,target">
+      <join left="ticketRows" right="target" on="region_code" type="left"/>
+      <sort by="closed desc"/>
+    </step>
+  </flow>
+
+  <outputs>
+    <output name="items" from="result"/>
+  </outputs>
+
+  <expose>
+    <api method="GET" path="/v1/crm/region-tickets" rate="60/min"/>
+  </expose>
+
+</protocol>

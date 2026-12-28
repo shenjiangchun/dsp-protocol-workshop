@@ -1,0 +1,892 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  DSP（Data Service Protocol）协议 2.0 结构定义。
+  命名空间 urn:dsp:protocol:2。
+  本文件是规约：只约束“形状”，即元素顺序、属性类型与枚举、必填项。运行期的结构校验用 TypeScript 规则实现，
+  开发期用本文件交叉校验（见 dsp/test 下的样例测试）。
+  下列规则不写在这里，由语义检查负责（见 sdd/specs/001-protocol/design.md）：
+    · 步骤体与工具匹配：sql 步骤必须有 datasource，正文是 sql（手写）或 query（声明式，内核按方言转写成 SQL），二选一；formula 至少有一个算子；script 必须有 code 与 out；
+    · query 的约束：只查一张表；排序、having 的列名、take 只能用输出列；窗口列必须指向聚合列；相对时间不写死日期；
+    · 引用存在：from、in、outputs、expect、join、union 引用的步骤与产物都存在，依赖不成环；
+    · 表达式能解析，引用的名字都已定义；SQL 能渲染成单条查询，引用的表与列都已登记；
+    · 工具、渲染目标、凭据、出站地址都已登记；含写操作、未通过隔离验证的脚本不能激活；
+    · 机密级协议不能使用大模型；定时触发不能使用调用者凭据；匿名访问只能由平台策略开放。
+  约定：属性里只放标识、枚举、数字和字面量；会含运算符的表达式一律写在子元素的文本或 CDATA 里。
+-->
+<xs:schema xmlns="urn:dsp:protocol:2" xmlns:dsp="urn:dsp:protocol:2"
+           xmlns:xs="http://www.w3.org/2001/XMLSchema"
+           targetNamespace="urn:dsp:protocol:2" elementFormDefault="qualified"
+           attributeFormDefault="unqualified" version="2.0">
+
+  <!-- ═══════════════ 基础类型 ═══════════════ -->
+  <xs:simpleType name="LocalIdType">
+    <xs:annotation><xs:documentation>步骤、产物、入参、列的标识：字母开头，只含字母、数字、下划线。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[A-Za-z][A-Za-z0-9_]{0,63}"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="RefType">
+    <xs:annotation><xs:documentation>引用：步骤名（取它的主产物）、步骤名.产物名，或 inputs.入参名（文件入参解析成的表格）。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[A-Za-z][A-Za-z0-9_]{0,63}(\.[A-Za-z][A-Za-z0-9_]{0,63})?"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="RefListType">
+    <xs:annotation><xs:documentation>引用列表，逗号分隔。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)?(,[A-Za-z][A-Za-z0-9_]*(\.[A-Za-z][A-Za-z0-9_]*)?)*"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ColListType">
+    <xs:annotation><xs:documentation>列名列表，逗号分隔。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[A-Za-z][A-Za-z0-9_]*(,[A-Za-z][A-Za-z0-9_]*)*"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="SortSpecType">
+    <xs:annotation><xs:documentation>排序键列表：列名后可跟 asc 或 desc，逗号分隔，例如 amount desc, yoy。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[A-Za-z][A-Za-z0-9_]*( (asc|desc))?(,[A-Za-z][A-Za-z0-9_]*( (asc|desc))?)*"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="FieldPathType">
+    <xs:annotation><xs:documentation>字段路径：列名，或最多三层的“列名.字段名”，用于展开嵌套在某个字段里的数组。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[A-Za-z][A-Za-z0-9_]{0,63}(\.[A-Za-z][A-Za-z0-9_]{0,63}){0,2}"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ProtocolIdType">
+    <xs:annotation><xs:documentation>协议全局标识：点分的小写标识，建议按“业务域.对象.分析”命名。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="SemverType">
+    <xs:restriction base="xs:string"><xs:pattern value="[0-9]+\.[0-9]+"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="DurationType">
+    <xs:annotation><xs:documentation>时长：整数加单位（毫秒、秒、分、时、天），例如 30s、10m、7d。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[0-9]+(ms|s|m|h|d)"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="RateType">
+    <xs:annotation><xs:documentation>限流阈值：次数加斜杠加时间窗，例如 120/min。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[0-9]+/(s|min|h)"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="PathType">
+    <xs:annotation><xs:documentation>接口路径。花括号里的名字绑定到同名入参，例如 /v1/sales/{region}/summary。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="/[A-Za-z0-9_\-./{}]*"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="BetweenType">
+    <xs:annotation><xs:documentation>闭区间：下界与上界，逗号分隔，例如 -1,10。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="-?[0-9]+(\.[0-9]+)?,-?[0-9]+(\.[0-9]+)?"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="MediaType">
+    <xs:annotation><xs:documentation>媒体类型，例如 text/markdown、image/png。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="[A-Za-z0-9!#$&amp;^_\-.+]+/[A-Za-z0-9!#$&amp;^_\-.+]+"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="CronType">
+    <xs:annotation><xs:documentation>定时表达式：五段或六段（含秒），配合 tz 使用。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="(\S+[ \t]+){4,5}\S+"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="CredType">
+    <xs:annotation><xs:documentation>凭据引用，只写引用不写值。前缀表示来源：caller 调用者出示的凭据；secret 平台保管的密钥，按配置键引用；oauth2 平台托管的客户端凭据；service 服务自身的身份。none 表示不带凭据。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:pattern value="none|((caller|secret|oauth2|service):[A-Za-z0-9_.\-]{1,128})"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="HeaderNameType">
+    <xs:restriction base="xs:string"><xs:pattern value="[A-Za-z0-9\-]{1,64}"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="CaseNameType">
+    <xs:restriction base="xs:string"><xs:pattern value="[a-z][a-z0-9-]{0,63}"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="RiskType">
+    <xs:annotation><xs:documentation>数据敏感级别：低敏、内部、秘密、机密。由系统按协议触达的表与字段推导，作者与智能体只能上调。没有密级的数据源默认按秘密处理。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="low"/><xs:enumeration value="internal"/><xs:enumeration value="secret"/><xs:enumeration value="confidential"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ParamTypeType">
+    <xs:annotation><xs:documentation>入参类型。enum 的候选值来自语义层维度；dimension 表示入参是一个维度，编译期展开为列表达式；file 表示调用方上传的文件，表格类文件由平台解析成表格。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="string"/><xs:enumeration value="number"/><xs:enumeration value="integer"/>
+      <xs:enumeration value="boolean"/><xs:enumeration value="date"/><xs:enumeration value="daterange"/>
+      <xs:enumeration value="enum"/><xs:enumeration value="dimension"/><xs:enumeration value="file"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="BindingKindType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="metric"/><xs:enumeration value="dimension"/><xs:enumeration value="term"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ErrorPolicyType">
+    <xs:annotation><xs:documentation>节点失败策略：失败即止；跳过并置空；走备用步骤（fallback 指明）。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="abort"/><xs:enumeration value="skip"/><xs:enumeration value="fallback"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ProductTypeType">
+    <xs:annotation><xs:documentation>产物类型：table 表格；json 任意结构化数据；text 带媒体类型的文本；file 存放在产物库里的文件。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="table"/><xs:enumeration value="json"/><xs:enumeration value="text"/><xs:enumeration value="file"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="DeliveryTypeType">
+    <xs:annotation><xs:documentation>交付方式：inline 放进 JSON 响应；content 作为响应体原样返回；download 经网关代理下载，逐次校验调用者权限。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="inline"/><xs:enumeration value="content"/><xs:enumeration value="download"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ExecModeType">
+    <xs:annotation><xs:documentation>执行模式。第一版只做同步。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="sync"/><xs:enumeration value="async"/><xs:enumeration value="auto"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="ProvenanceSourceType">
+    <xs:annotation><xs:documentation>协议的来源：编排智能体生成；人工编写；从协议包导入；由旧模式版本迁移；调试运行的产物。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="agent"/><xs:enumeration value="human"/><xs:enumeration value="import"/>
+      <xs:enumeration value="migrated"/><xs:enumeration value="debug"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="MaskingType">
+    <xs:annotation><xs:documentation>敏感字段处理：按平台策略；强制脱敏后输出；出现敏感字段即拒绝。平台没有脱敏能力，秘密与机密字段实际生效的是拒绝。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="inherit"/><xs:enumeration value="mask"/><xs:enumeration value="reject"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="OnSemanticChangeType">
+    <xs:annotation><xs:documentation>巡检发现语义资产版本漂移时的处理：标记待复核；自动重新校验。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="flag"/><xs:enumeration value="revalidate"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="MethodType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="GET"/><xs:enumeration value="POST"/><xs:enumeration value="PUT"/>
+      <xs:enumeration value="PATCH"/><xs:enumeration value="DELETE"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="EffectType">
+    <xs:annotation><xs:documentation>请求的操作性质。省略时 GET 视为读；非 GET 必须显式声明。含 write 的版本不能激活。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:enumeration value="read"/><xs:enumeration value="write"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="OnTruncateType">
+    <xs:annotation><xs:documentation>结果被截断时的处理：默认报错；allow 表示这个步骤只用于展示明细，允许带着截断标记继续。被截断的表不能参与关联与聚合。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string"><xs:enumeration value="error"/><xs:enumeration value="allow"/></xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="JoinKindType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="inner"/><xs:enumeration value="left"/><xs:enumeration value="outer"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="WindowFuncType">
+    <xs:annotation><xs:documentation>窗口函数：往前、往后取值（配合 offset）；名次与连续名次；行号；分区占比；累计和。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="lag"/><xs:enumeration value="lead"/><xs:enumeration value="rank"/><xs:enumeration value="denseRank"/>
+      <xs:enumeration value="rowNumber"/><xs:enumeration value="share"/><xs:enumeration value="runningSum"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="AggregateFuncType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="sum"/><xs:enumeration value="count"/><xs:enumeration value="countDistinct"/>
+      <xs:enumeration value="avg"/><xs:enumeration value="min"/><xs:enumeration value="max"/>
+      <xs:enumeration value="first"/><xs:enumeration value="last"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="PivotAggType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="sum"/><xs:enumeration value="count"/><xs:enumeration value="avg"/>
+      <xs:enumeration value="min"/><xs:enumeration value="max"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <!-- ═══════════════ 步骤的组成 ═══════════════ -->
+  <xs:complexType name="InType">
+    <xs:annotation><xs:documentation>改名或取具名产物：把 from 里某个依赖的产物绑定成本步骤内的另一个名字。主产物默认已按步骤名绑定。</xs:documentation></xs:annotation>
+    <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+    <xs:attribute name="from" type="dsp:RefType" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="OutType">
+    <xs:annotation><xs:documentation>产物声明。脚本的产物必须声明名称与类型，运行器据此校验返回值；fields 用“名:类型”列表描述结构。子协议调用的产物从被调协议继承类型。</xs:documentation></xs:annotation>
+    <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+    <xs:attribute name="type" type="dsp:ProductTypeType"/>
+    <xs:attribute name="media" type="dsp:MediaType"/>
+    <xs:attribute name="fields" type="xs:string"/>
+    <xs:attribute name="source" type="dsp:LocalIdType">
+      <xs:annotation><xs:documentation>仅 protocol 工具使用：被调协议的输出名，省略表示同名。</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="NamedTextType">
+    <xs:annotation><xs:documentation>带名字的文本：请求参数、请求头、调用参数、测试入参。文本是模板字符串。</xs:documentation></xs:annotation>
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="HeaderType">
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="name" type="dsp:HeaderNameType" use="required"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="RequestType">
+    <xs:annotation><xs:documentation>HTTP 请求。url 的协议与主机必须是字面量，可变部分用参数；地址必须事先登记在出站白名单里；不跟随重定向。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="param" type="dsp:NamedTextType" minOccurs="0" maxOccurs="unbounded"/>
+      <xs:element name="header" type="dsp:HeaderType" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="method" type="dsp:MethodType" default="GET"/>
+    <xs:attribute name="url" type="xs:anyURI" use="required"/>
+    <xs:attribute name="effect" type="dsp:EffectType"/>
+  </xs:complexType>
+
+  <xs:complexType name="AuthType">
+    <xs:annotation><xs:documentation>出站凭据。header 指定放置位置，省略时按凭据类型放默认位置。</xs:documentation></xs:annotation>
+    <xs:attribute name="cred" type="dsp:CredType" use="required"/>
+    <xs:attribute name="header" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="BodyType">
+    <xs:annotation><xs:documentation>HTTP 请求体：模板字符串，按 media 指定的媒体类型发送。</xs:documentation></xs:annotation>
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="media" type="dsp:MediaType" default="application/json"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="CodeType">
+    <xs:annotation><xs:documentation>脚本正文。lang 为已登记的语言；capabilities 声明所需能力，第一版只接受 compute 或留空；libs 为用到的第三方库；memory 为内存上限。</xs:documentation></xs:annotation>
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="lang" use="required">
+          <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="[a-z][a-z0-9-]*"/></xs:restriction></xs:simpleType>
+        </xs:attribute>
+        <xs:attribute name="capabilities" type="xs:string"/>
+        <xs:attribute name="libs" type="xs:string"/>
+        <xs:attribute name="memory" type="xs:string"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="PromptType">
+    <xs:annotation><xs:documentation>提示词模板：正文可用模板语法带入数据。model 是平台模型别名，省略用默认模型。</xs:documentation></xs:annotation>
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="model" type="xs:string"/>
+        <xs:attribute name="maxTokens" type="xs:nonNegativeInteger"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="OptType">
+    <xs:annotation><xs:documentation>渲染器的可选参数，取值为字面量。</xs:documentation></xs:annotation>
+    <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+    <xs:attribute name="value" type="xs:string" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="CallType">
+    <xs:annotation><xs:documentation>被调用的协议。version 与 alias 二选一：固定版本，或稳定别名（指向该协议的生效版本）。调用深度不超过 3。</xs:documentation></xs:annotation>
+    <xs:attribute name="id" type="dsp:ProtocolIdType" use="required"/>
+    <xs:attribute name="version" type="xs:positiveInteger"/>
+    <xs:attribute name="alias" type="dsp:LocalIdType"/>
+  </xs:complexType>
+
+  <!-- ═══════════════ formula 的算子 ═══════════════ -->
+  <xs:complexType name="ColType">
+    <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+    <xs:attribute name="as" type="dsp:LocalIdType"/>
+  </xs:complexType>
+
+  <xs:complexType name="SelectType">
+    <xs:annotation><xs:documentation>取列并可改名，按书写顺序输出。</xs:documentation></xs:annotation>
+    <xs:sequence><xs:element name="col" type="dsp:ColType" maxOccurs="unbounded"/></xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="DeriveType">
+    <xs:annotation><xs:documentation>派生列。不给 func 时，正文是逐行求值的表达式；给 func 时是窗口函数，正文是被计算的值（rank、denseRank、rowNumber 不需要正文）。</xs:documentation></xs:annotation>
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+        <xs:attribute name="func" type="dsp:WindowFuncType"/>
+        <xs:attribute name="partitionBy" type="dsp:ColListType"/>
+        <xs:attribute name="orderBy" type="dsp:SortSpecType"/>
+        <xs:attribute name="offset" type="xs:nonNegativeInteger"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="AggregateColumnType">
+    <xs:attribute name="func" type="dsp:AggregateFuncType" use="required"/>
+    <xs:attribute name="field" type="dsp:LocalIdType"/>
+    <xs:attribute name="as" type="dsp:LocalIdType" use="required"/>
+    <xs:attribute name="orderBy" type="dsp:SortSpecType"/>
+  </xs:complexType>
+
+  <!-- ═══════════════ 声明式查询（sql 步骤的另一种正文） ═══════════════ -->
+  <xs:simpleType name="GrainType">
+    <xs:annotation><xs:documentation>时间的粒度：天、月、年。用于时间分桶与相对时间范围。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="day"/><xs:enumeration value="month"/><xs:enumeration value="year"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="DateFormatType">
+    <xs:annotation><xs:documentation>日期列的存法：date 是 YYYY-MM-DD 文本（默认），month 是 YYYY-MM 文本，year 是 YYYY 文本。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="date"/><xs:enumeration value="month"/><xs:enumeration value="year"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:simpleType name="QueryCmpOpType">
+    <xs:annotation><xs:documentation>比较运算。ne、notIn、notLike、notContains 把空值的行也算进来。</xs:documentation></xs:annotation>
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="eq"/><xs:enumeration value="ne"/>
+      <xs:enumeration value="gt"/><xs:enumeration value="gte"/><xs:enumeration value="lt"/><xs:enumeration value="lte"/>
+      <xs:enumeration value="like"/><xs:enumeration value="notLike"/>
+      <xs:enumeration value="contains"/><xs:enumeration value="notContains"/>
+      <xs:enumeration value="in"/><xs:enumeration value="notIn"/>
+      <xs:enumeration value="isNull"/><xs:enumeration value="notNull"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="QueryDimType">
+    <xs:annotation><xs:documentation>分组列：表里的一列。</xs:documentation></xs:annotation>
+    <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+  </xs:complexType>
+
+  <xs:complexType name="QueryBucketType">
+    <xs:annotation><xs:documentation>时间分桶列：把一个日期列按粒度归并后当作分组列。store 是 date 时这一列是真正的日期类型，否则是文本。</xs:documentation></xs:annotation>
+    <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+    <xs:attribute name="of" type="dsp:LocalIdType" use="required"/>
+    <xs:attribute name="grain" type="dsp:GrainType" use="required"/>
+    <xs:attribute name="store" default="string">
+      <xs:simpleType><xs:restriction base="xs:string"><xs:enumeration value="string"/><xs:enumeration value="date"/></xs:restriction></xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="QueryAggType">
+    <xs:annotation><xs:documentation>聚合列。name 是输出列名；field 是被聚合的列，省略时聚合正文里的表达式（正文里只能用这张表的列与 inputs.名）；count 两者都不给就是计数。</xs:documentation></xs:annotation>
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="func" type="dsp:QueryAggFuncType" use="required"/>
+        <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+        <xs:attribute name="field" type="dsp:LocalIdType"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:simpleType name="QueryAggFuncType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="sum"/><xs:enumeration value="count"/><xs:enumeration value="countDistinct"/>
+      <xs:enumeration value="avg"/><xs:enumeration value="min"/><xs:enumeration value="max"/>
+    </xs:restriction>
+  </xs:simpleType>
+
+  <xs:complexType name="QueryWinType">
+    <xs:annotation><xs:documentation>窗口列。lag、lead、runningSum、share 用 of 指向一个聚合列；order 用输出列名；lag、lead 必须写 partitionBy。</xs:documentation></xs:annotation>
+    <xs:attribute name="func" type="dsp:WindowFuncType" use="required"/>
+    <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+    <xs:attribute name="of" type="dsp:LocalIdType"/>
+    <xs:attribute name="partitionBy" type="dsp:ColListType"/>
+    <xs:attribute name="order" type="dsp:SortSpecType"/>
+    <xs:attribute name="offset" type="xs:nonNegativeInteger"/>
+  </xs:complexType>
+
+  <xs:complexType name="QueryCmpType">
+    <xs:annotation><xs:documentation>比较条件。value 是字面量或 {{ 表达式 }}；in、notIn 的值是入参给的列表；field 是与另一列比较。when 是“给了才生效”的条件，只在 where、having 的第一层有效。</xs:documentation></xs:annotation>
+    <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+    <xs:attribute name="op" type="dsp:QueryCmpOpType" use="required"/>
+    <xs:attribute name="value" type="xs:string"/>
+    <xs:attribute name="field" type="dsp:LocalIdType"/>
+    <xs:attribute name="when" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="QueryRangeType">
+    <xs:annotation><xs:documentation>时间范围。相对写法给 last（与可选的 offset），只算已经走完的整期（complete 为 false 时把当前期算进来）；绝对写法给 from、to（含下界、不含上界）。</xs:documentation></xs:annotation>
+    <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+    <xs:attribute name="grain" type="dsp:GrainType"/>
+    <xs:attribute name="last" type="xs:string"/>
+    <xs:attribute name="offset" type="xs:string"/>
+    <xs:attribute name="from" type="xs:string"/>
+    <xs:attribute name="to" type="xs:string"/>
+    <xs:attribute name="complete" type="xs:boolean"/>
+    <xs:attribute name="format" type="dsp:DateFormatType"/>
+    <xs:attribute name="when" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:complexType name="QueryCondType">
+    <xs:annotation><xs:documentation>任意条件：协议的表达式语法，正文写在 CDATA 里，由内核翻成各方言通吃的 SQL。</xs:documentation></xs:annotation>
+    <xs:simpleContent>
+      <xs:extension base="xs:string">
+        <xs:attribute name="when" type="xs:string"/>
+      </xs:extension>
+    </xs:simpleContent>
+  </xs:complexType>
+
+  <xs:complexType name="QueryGroupType">
+    <xs:annotation><xs:documentation>条件组：and、or 里放若干条件；not 把里面的条件取反。整组可以带 when。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:group ref="dsp:QueryConditionGroup" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="op">
+      <xs:simpleType><xs:restriction base="xs:string"><xs:enumeration value="and"/><xs:enumeration value="or"/></xs:restriction></xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="not" type="xs:boolean"/>
+    <xs:attribute name="when" type="xs:string"/>
+  </xs:complexType>
+
+  <xs:group name="QueryConditionGroup">
+    <xs:choice>
+      <xs:element name="cmp" type="dsp:QueryCmpType"/>
+      <xs:element name="range" type="dsp:QueryRangeType"/>
+      <xs:element name="cond" type="dsp:QueryCondType"/>
+      <xs:element name="and" type="dsp:QueryGroupType"/>
+      <xs:element name="or" type="dsp:QueryGroupType"/>
+      <xs:element name="not" type="dsp:QueryGroupType"/>
+    </xs:choice>
+  </xs:group>
+
+  <xs:complexType name="QueryWhereType">
+    <xs:annotation><xs:documentation>筛选：各项之间是“并且”。where 在聚合之前，列名是表里的列；having 在聚合之后，列名是输出列。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:group ref="dsp:QueryConditionGroup" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="QueryType">
+    <xs:annotation><xs:documentation>sql 步骤的声明式正文：查哪张表、分组列、聚合列、窗口列、怎么筛、怎么排、取多少。只查一张表；多表分成几步再用 formula 关联。内核按数据源方言把它转写成 SQL，SQL 仍然只在数据源执行。排序与行数上限只能用输出列；没有分组列时结果只有一行，不能写 order、take。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="from">
+        <xs:complexType>
+          <xs:attribute name="table" type="dsp:LocalIdType" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:choice minOccurs="0" maxOccurs="unbounded">
+        <xs:element name="dim" type="dsp:QueryDimType"/>
+        <xs:element name="bucket" type="dsp:QueryBucketType"/>
+        <xs:element name="agg" type="dsp:QueryAggType"/>
+        <xs:element name="win" type="dsp:QueryWinType"/>
+      </xs:choice>
+      <xs:element name="where" type="dsp:QueryWhereType" minOccurs="0"/>
+      <xs:element name="having" type="dsp:QueryWhereType" minOccurs="0"/>
+      <xs:element name="order" minOccurs="0">
+        <xs:complexType>
+          <xs:attribute name="by" type="dsp:SortSpecType" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="take" type="xs:string" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ═══════════════ 控制结构 ═══════════════ -->
+  <xs:group name="FlowNodeGroup">
+    <xs:choice>
+      <xs:element name="step" type="dsp:StepType"/>
+      <xs:element name="choose" type="dsp:ChooseType"/>
+      <xs:element name="forEach" type="dsp:ForEachType"/>
+      <xs:element name="repeat" type="dsp:RepeatType"/>
+      <xs:element name="parallel" type="dsp:ParallelType"/>
+    </xs:choice>
+  </xs:group>
+
+  <xs:complexType name="BranchType">
+    <xs:annotation><xs:documentation>分支、默认分支与循环体：一组编排节点。</xs:documentation></xs:annotation>
+    <xs:group ref="dsp:FlowNodeGroup" maxOccurs="unbounded"/>
+  </xs:complexType>
+
+  <xs:complexType name="WhenType">
+    <xs:annotation><xs:documentation>条件分支：test 是表达式，写在元素正文里。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="test" type="xs:string"/>
+      <xs:group ref="dsp:FlowNodeGroup" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ChooseType">
+    <xs:annotation><xs:documentation>按顺序求值各分支的条件，取第一个为真的分支，都不满足时走默认分支。互斥分支里的同一逻辑产物用同一步骤名。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="when" type="dsp:WhenType" maxOccurs="unbounded"/>
+      <xs:element name="otherwise" type="dsp:BranchType" minOccurs="0"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ForEachType">
+    <xs:annotation><xs:documentation>遍历：对 over 的每一项执行循环体，当前项绑定为 item，序号为 i。循环体内步骤的产物在循环外是数组。</xs:documentation></xs:annotation>
+    <xs:complexContent>
+      <xs:extension base="dsp:BranchType">
+        <xs:attribute name="over" type="xs:string" use="required"/>
+        <xs:attribute name="maxIterations" use="required">
+          <xs:simpleType><xs:restriction base="xs:integer"><xs:minInclusive value="1"/><xs:maxInclusive value="1000"/></xs:restriction></xs:simpleType>
+        </xs:attribute>
+        <xs:attribute name="concurrency" use="required">
+          <xs:simpleType><xs:restriction base="xs:integer"><xs:minInclusive value="1"/><xs:maxInclusive value="16"/></xs:restriction></xs:simpleType>
+        </xs:attribute>
+      </xs:extension>
+    </xs:complexContent>
+  </xs:complexType>
+
+  <xs:complexType name="RepeatType">
+    <xs:annotation><xs:documentation>重复：反复执行循环体，轮次为 i，直到 until 为真或达到最大次数。用于接口分页拉取、轮询。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="until" type="xs:string"/>
+      <xs:group ref="dsp:FlowNodeGroup" maxOccurs="unbounded"/>
+    </xs:sequence>
+    <xs:attribute name="maxIterations" use="required">
+      <xs:simpleType><xs:restriction base="xs:integer"><xs:minInclusive value="1"/><xs:maxInclusive value="1000"/></xs:restriction></xs:simpleType>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="ParallelType">
+    <xs:annotation><xs:documentation>多个分支并发执行，全部成功后汇合，共享同一取消令牌。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="branch" maxOccurs="8">
+        <xs:complexType>
+          <xs:complexContent>
+            <xs:extension base="dsp:BranchType">
+              <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+            </xs:extension>
+          </xs:complexContent>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ═══════════════ 步骤 ═══════════════ -->
+  <xs:complexType name="StepType">
+    <xs:annotation><xs:documentation>一个步骤。属性分三类：编排（标识、工具、来源、超时、重试、失败策略）、守卫（行数上限、截断处理）、工具主参数（数据源、渲染目标）。步骤体元素与工具的匹配由语义检查负责：sql 是 sql 或 query（二选一，不能混写）；formula 是若干算子；expr 是 expr；script 是 code；http 是 request；render 是 template 或 sheets；llm 是 prompt；protocol 是 call。</xs:documentation></xs:annotation>
+    <xs:choice minOccurs="0" maxOccurs="unbounded">
+      <xs:element name="in" type="dsp:InType"/>
+      <xs:element name="out" type="dsp:OutType"/>
+      <xs:element name="sql" type="xs:string"/>
+      <xs:element name="query" type="dsp:QueryType"/>
+      <xs:element name="select" type="dsp:SelectType"/>
+      <xs:element name="filter" type="xs:string"/>
+      <xs:element name="derive" type="dsp:DeriveType"/>
+      <xs:element name="join">
+        <xs:complexType>
+          <xs:attribute name="left" type="dsp:RefType" use="required"/>
+          <xs:attribute name="right" type="dsp:RefType" use="required"/>
+          <xs:attribute name="on" type="dsp:ColListType" use="required"/>
+          <xs:attribute name="type" type="dsp:JoinKindType" default="left"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="aggregate">
+        <xs:complexType>
+          <xs:sequence><xs:element name="column" type="dsp:AggregateColumnType" maxOccurs="unbounded"/></xs:sequence>
+          <xs:attribute name="by" type="dsp:ColListType"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="sort">
+        <xs:complexType><xs:attribute name="by" type="dsp:SortSpecType" use="required"/></xs:complexType>
+      </xs:element>
+      <xs:element name="pivot">
+        <xs:complexType>
+          <xs:attribute name="rows" type="dsp:ColListType" use="required"/>
+          <xs:attribute name="columns" type="dsp:LocalIdType" use="required"/>
+          <xs:attribute name="value" type="dsp:LocalIdType" use="required"/>
+          <xs:attribute name="agg" type="dsp:PivotAggType" default="sum"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="unpivot">
+        <xs:complexType>
+          <xs:attribute name="columns" type="dsp:ColListType" use="required"/>
+          <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+          <xs:attribute name="value" type="dsp:LocalIdType" use="required"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="limit">
+        <xs:complexType>
+          <xs:attribute name="count" type="xs:positiveInteger" use="required"/>
+          <xs:attribute name="offset" type="xs:nonNegativeInteger"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="union">
+        <xs:complexType><xs:attribute name="with" type="dsp:RefListType" use="required"/></xs:complexType>
+      </xs:element>
+      <xs:element name="unnest">
+        <xs:annotation><xs:documentation>展开：把数组变成行。当前产物是数组时省略 field；给 field 时展开那个字段里的数组。空值元素跳过。</xs:documentation></xs:annotation>
+        <xs:complexType>
+          <xs:attribute name="field" type="dsp:FieldPathType"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="expr" type="xs:string"/>
+      <xs:element name="code" type="dsp:CodeType"/>
+      <xs:element name="request" type="dsp:RequestType"/>
+      <xs:element name="auth" type="dsp:AuthType"/>
+      <xs:element name="body" type="dsp:BodyType"/>
+      <xs:element name="template" type="xs:string"/>
+      <xs:element name="sheets" type="dsp:SheetsType"/>
+      <xs:element name="opt" type="dsp:OptType"/>
+      <xs:element name="prompt" type="dsp:PromptType"/>
+      <xs:element name="call" type="dsp:CallType"/>
+      <xs:element name="arg" type="dsp:NamedTextType"/>
+      <xs:any namespace="##other" processContents="skip"/>
+    </xs:choice>
+    <xs:attribute name="id" type="dsp:LocalIdType" use="required"/>
+    <xs:attribute name="tool" use="required">
+      <xs:annotation><xs:documentation>工具名。不带前缀的是内置工具（sql、formula、expr、script、http、render、llm、protocol）；带命名空间的两段式名称是插件工具。</xs:documentation></xs:annotation>
+      <xs:simpleType><xs:restriction base="xs:string"><xs:pattern value="[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?"/></xs:restriction></xs:simpleType>
+    </xs:attribute>
+    <xs:attribute name="from" type="dsp:RefListType">
+      <xs:annotation><xs:documentation>依赖：取数的来源。每个依赖的主产物以步骤名为名绑定到本步骤。</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="timeout" type="dsp:DurationType"/>
+    <xs:attribute name="retry" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="retryOn" type="xs:string"/>
+    <xs:attribute name="onError" type="dsp:ErrorPolicyType" default="abort"/>
+    <xs:attribute name="fallback" type="dsp:LocalIdType"/>
+    <xs:attribute name="datasource" type="xs:string">
+      <xs:annotation><xs:documentation>仅 sql 工具使用：远程数据源标识，必填。SQL 只在数据源执行，没有内存 SQL。</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="maxRows" type="xs:nonNegativeInteger">
+      <xs:annotation><xs:documentation>仅 sql 工具使用：行数上限，受平台治理策略封顶（现为 1 万）。</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="onTruncate" type="dsp:OnTruncateType" default="error"/>
+    <xs:attribute name="to" type="xs:string">
+      <xs:annotation><xs:documentation>仅 render 工具使用：渲染目标，由已登记的渲染器提供。第一版内置 md、html、txt、csv；其余走渲染端口。</xs:documentation></xs:annotation>
+    </xs:attribute>
+  </xs:complexType>
+
+  <xs:complexType name="SheetsType">
+    <xs:annotation><xs:documentation>工作簿：每个工作表来自一个表格产物。columns 指定列与表头，formats 指定列的数字格式。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="sheet" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="name" type="xs:string" use="required"/>
+          <xs:attribute name="from" type="dsp:RefType" use="required"/>
+          <xs:attribute name="columns" type="xs:string"/>
+          <xs:attribute name="formats" type="xs:string"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <!-- ═══════════════ 顶层各段 ═══════════════ -->
+  <xs:complexType name="MetaType">
+    <xs:annotation><xs:documentation>名称、说明、标签供列表与检索使用。负责人、风险等级由系统写入，作者只能上调风险。</xs:documentation></xs:annotation>
+    <xs:attribute name="name" type="xs:string" use="required"/>
+    <xs:attribute name="description" type="xs:string"/>
+    <xs:attribute name="owner" type="xs:string"/>
+    <xs:attribute name="tags" type="xs:string"/>
+    <xs:attribute name="risk" type="dsp:RiskType"/>
+  </xs:complexType>
+
+  <xs:complexType name="IntentType">
+    <xs:annotation><xs:documentation>原始问题与若干改写问法，供自然语言路由与调试时对照。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="question" type="xs:string"/>
+      <xs:element name="paraphrase" type="xs:string" minOccurs="0" maxOccurs="unbounded"/>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="InputsType">
+    <xs:annotation><xs:documentation>入参声明即对外契约：类型、默认值与必填规则直接进入接口描述与 MCP 工具的入参定义。入参都由调用方提供；调用者身份、当前时间等运行期信息在表达式里通过 ctx 取得。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="param" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+          <xs:attribute name="type" type="dsp:ParamTypeType" use="required"/>
+          <xs:attribute name="label" type="xs:string"/>
+          <xs:attribute name="required" type="xs:boolean" default="false"/>
+          <xs:attribute name="multiple" type="xs:boolean" default="false"/>
+          <xs:attribute name="default" type="xs:string"/>
+          <xs:attribute name="range" type="xs:string"/>
+          <xs:attribute name="source" type="xs:string"/>
+          <xs:attribute name="accept" type="xs:string"/>
+          <xs:attribute name="fields" type="xs:string">
+            <xs:annotation><xs:documentation>仅 file 类型：列的类型声明“列名:类型”，不声明的列按字符串处理。</xs:documentation></xs:annotation>
+          </xs:attribute>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="SemanticsType">
+    <xs:annotation><xs:documentation>协议依赖的术语、指标与维度。可以由系统按 SQL 里引用的表与列推导；写了就以写的为准。不参与运行期取数。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="binding" minOccurs="0" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="kind" type="dsp:BindingKindType" use="required"/>
+          <xs:attribute name="ref" type="xs:string" use="required"/>
+          <xs:attribute name="alias" type="xs:string"/>
+          <xs:attribute name="version" type="xs:string"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="FlowType">
+    <xs:annotation><xs:documentation>编排：一组步骤与控制结构。编译期展开条件与循环，生成无环的执行图。</xs:documentation></xs:annotation>
+    <xs:group ref="dsp:FlowNodeGroup" maxOccurs="unbounded"/>
+  </xs:complexType>
+
+  <xs:complexType name="OutputsType">
+    <xs:annotation><xs:documentation>对外输出与交付方式，是接口返回结构的唯一来源。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="output" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:attribute name="name" type="dsp:LocalIdType" use="required"/>
+          <xs:attribute name="from" type="dsp:RefType" use="required"/>
+          <xs:attribute name="as" type="dsp:DeliveryTypeType" default="inline"/>
+          <xs:attribute name="filename" type="xs:string"/>
+          <xs:attribute name="ttl" type="dsp:DurationType"/>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ExposeType">
+    <xs:annotation><xs:documentation>触发方式。省略本段表示只在控制台内使用，或只供其他协议调用。运行身份由触发方式决定：接口与 MCP 是调用者，定时是服务负责人。</xs:documentation></xs:annotation>
+    <xs:choice maxOccurs="unbounded">
+      <xs:element name="api">
+        <xs:annotation><xs:documentation>HTTP 接口。returns 指定作为响应体的那个输出；省略时返回全部 inline 输出组成的 JSON。</xs:documentation></xs:annotation>
+        <xs:complexType>
+          <xs:attribute name="method" type="dsp:MethodType" default="GET"/>
+          <xs:attribute name="path" type="dsp:PathType" use="required"/>
+          <xs:attribute name="auth" type="xs:string" default="sso"/>
+          <xs:attribute name="scopes" type="xs:string"/>
+          <xs:attribute name="rate" type="dsp:RateType"/>
+          <xs:attribute name="returns" type="dsp:LocalIdType"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="mcp">
+        <xs:complexType>
+          <xs:attribute name="tool" type="xs:string" use="required"/>
+          <xs:attribute name="description" type="xs:string"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:element name="schedule">
+        <xs:annotation><xs:documentation>定时触发。deliver 把指定输出发送到一个地址。</xs:documentation></xs:annotation>
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="arg" type="dsp:NamedTextType" minOccurs="0" maxOccurs="unbounded"/>
+            <xs:element name="deliver" minOccurs="0">
+              <xs:complexType>
+                <xs:attribute name="url" type="xs:anyURI" use="required"/>
+                <xs:attribute name="method" type="dsp:MethodType" default="POST"/>
+                <xs:attribute name="cred" type="dsp:CredType" use="required"/>
+                <xs:attribute name="with" type="dsp:RefListType"/>
+                <xs:attribute name="body" type="dsp:LocalIdType"/>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+          <xs:attribute name="cron" type="dsp:CronType" use="required"/>
+          <xs:attribute name="tz" type="xs:string"/>
+        </xs:complexType>
+      </xs:element>
+      <xs:any namespace="##other" processContents="skip"/>
+    </xs:choice>
+  </xs:complexType>
+
+  <xs:complexType name="PoliciesType">
+    <xs:annotation><xs:documentation>协议级运行策略，全部可选。生效优先级：平台治理策略高于租户策略高于协议声明，协议声明不能放宽上层限制。</xs:documentation></xs:annotation>
+    <xs:attribute name="timeout" type="dsp:DurationType"/>
+    <xs:attribute name="maxRows" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="maxDbCalls" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="maxHttpCalls" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="maxNodes" type="xs:positiveInteger"/>
+    <xs:attribute name="maxConcurrency" type="xs:positiveInteger"/>
+    <xs:attribute name="mode" type="dsp:ExecModeType" default="sync"/>
+    <xs:attribute name="cacheTtl" type="dsp:DurationType"/>
+    <xs:attribute name="masking" type="dsp:MaskingType" default="inherit"/>
+    <xs:attribute name="onSemanticChange" type="dsp:OnSemanticChangeType" default="flag"/>
+    <xs:attribute name="tz" type="xs:string">
+      <xs:annotation><xs:documentation>时区，默认 Asia/Shanghai。ctx.now 按它取值。</xs:documentation></xs:annotation>
+    </xs:attribute>
+    <xs:attribute name="llmCallsPerDay" type="xs:nonNegativeInteger"/>
+    <xs:attribute name="llmTokensPerDay" type="xs:nonNegativeInteger"/>
+  </xs:complexType>
+
+  <xs:complexType name="TestsType">
+    <xs:annotation><xs:documentation>验收用例，随版本保存。激活前必须存在且全部通过；可以由用户认可的那次调试一键固化。</xs:documentation></xs:annotation>
+    <xs:sequence>
+      <xs:element name="case" maxOccurs="unbounded">
+        <xs:complexType>
+          <xs:sequence>
+            <xs:element name="with" minOccurs="0">
+              <xs:complexType>
+                <xs:sequence><xs:element name="param" type="dsp:NamedTextType" maxOccurs="unbounded"/></xs:sequence>
+              </xs:complexType>
+            </xs:element>
+            <xs:element name="expect" maxOccurs="unbounded">
+              <xs:annotation><xs:documentation>断言对象：某个产物的行数范围、字段值区间、相等或结果哈希。</xs:documentation></xs:annotation>
+              <xs:complexType>
+                <xs:attribute name="from" type="dsp:RefType" use="required"/>
+                <xs:attribute name="rowsMin" type="xs:nonNegativeInteger"/>
+                <xs:attribute name="rowsMax" type="xs:nonNegativeInteger"/>
+                <xs:attribute name="field" type="xs:string"/>
+                <xs:attribute name="between" type="dsp:BetweenType"/>
+                <xs:attribute name="equals" type="xs:string"/>
+                <xs:attribute name="hash" type="xs:string"/>
+              </xs:complexType>
+            </xs:element>
+          </xs:sequence>
+          <xs:attribute name="name" type="dsp:CaseNameType" use="required"/>
+          <xs:attribute name="label" type="xs:string"><xs:annotation><xs:documentation>用例的一句话说明，给人看的；name 是标识。</xs:documentation></xs:annotation></xs:attribute>
+        </xs:complexType>
+      </xs:element>
+    </xs:sequence>
+  </xs:complexType>
+
+  <xs:complexType name="ProvenanceType">
+    <xs:annotation><xs:documentation>这份协议由谁在何时以何种方式产生。由程序写入，编排模型与评审人不能修改。</xs:documentation></xs:annotation>
+    <xs:attribute name="source" type="dsp:ProvenanceSourceType" use="required"/>
+    <xs:attribute name="model" type="xs:string"/>
+    <xs:attribute name="promptHash" type="xs:string"/>
+    <xs:attribute name="skillRefs" type="xs:string"/>
+    <xs:attribute name="toolFingerprint" type="xs:string"/>
+    <xs:attribute name="generatedAt" type="xs:dateTime"/>
+    <xs:attribute name="approvedBy" type="xs:string"/>
+    <xs:attribute name="approvedAt" type="xs:dateTime"/>
+  </xs:complexType>
+
+  <xs:element name="protocol">
+    <xs:annotation><xs:documentation>一份可激活的数据服务定义。模型只写 meta、inputs、flow、outputs、expose 五段；其余段可选，由系统补全。生命周期状态不在这里，保存在注册表中。</xs:documentation></xs:annotation>
+    <xs:complexType>
+      <xs:sequence>
+        <xs:element name="meta" type="dsp:MetaType"/>
+        <xs:element name="intent" type="dsp:IntentType" minOccurs="0"/>
+        <xs:element name="inputs" type="dsp:InputsType"/>
+        <xs:element name="semantics" type="dsp:SemanticsType" minOccurs="0"/>
+        <xs:element name="flow" type="dsp:FlowType"/>
+        <xs:element name="outputs" type="dsp:OutputsType"/>
+        <xs:element name="expose" type="dsp:ExposeType" minOccurs="0"/>
+        <xs:element name="policies" type="dsp:PoliciesType" minOccurs="0"/>
+        <xs:element name="tests" type="dsp:TestsType" minOccurs="0"/>
+        <xs:element name="provenance" type="dsp:ProvenanceType" minOccurs="0"/>
+      </xs:sequence>
+      <xs:attribute name="id" type="dsp:ProtocolIdType" use="required"/>
+      <xs:attribute name="version" type="xs:positiveInteger">
+        <xs:annotation><xs:documentation>版本号，由系统在保存时分配。</xs:documentation></xs:annotation>
+      </xs:attribute>
+      <xs:attribute name="schemaVersion" type="dsp:SemverType"/>
+    </xs:complexType>
+  </xs:element>
+
+</xs:schema>

@@ -61,9 +61,9 @@ DSP_LLM_STYLE=sql npm run demo -- ../application-local.yml   # 对照组：让�
 | 文件入参、产物库 | **真的**：上传接口、本机解析器认 CSV/TSV/JSON/文本；产物库在内存或目录（`DSP_ARTIFACT_DIR`） |
 | 模型网关 | **真的**：三种线路、主备切换，对着真实网关验过连通 |
 
-本次交付前在本机做了几层验证，结论与证据都在 `verify/`：`node --test` 全量 2000 项（`npm run test:parts` 按七个部分分别计数；`verify/验证报告.md` 是已验证与未验证的清单）；`verify/http-check.mjs` 对刚启动的实例重放接口检查，`verify/http-check-extra.ts` 再补匿名、限流、文件交付与上传；`verify/load.ts` 压测，`verify/multi-node.ts` 两个真实进程共用一个库验证定时只执行一次，`verify/mcp-sdk-check.mjs` 用官方 `@modelcontextprotocol/sdk` 的客户端连 `/mcp`；浏览器走查 `verify/walkthrough-server.mts` 起服务（配一个按脚本回答的智能体替身，离线也能走到“相似服务提示”），无头 Edge 走 12 项（登录、列表、相似提示、下次触发、口径指纹、选文件、监控 30/90 天、手机宽度四个页面不横向滚动），报告在 `verify/walkthrough-report.txt`，截图在 `verify/shots/walk-v22/`。
+本次交付前在本机做了几层验证，结论与证据都在 `verify/`：`node --test` 全量 2016 项（`npm run test:parts` 按七个部分分别计数；`verify/验证报告.md` 是已验证与未验证的清单）；`verify/http-check.mjs` 对刚启动的实例重放接口检查，`verify/http-check-extra.ts` 再补匿名、限流、文件交付与上传；`verify/load.ts` 压测，`verify/multi-node.ts` 两个真实进程共用一个库验证定时只执行一次，`verify/mcp-sdk-check.mjs` 用官方 `@modelcontextprotocol/sdk` 的客户端连 `/mcp`；浏览器走查 `verify/walkthrough-server.mts` 起服务（配一个按脚本回答的智能体替身，离线也能走到“相似服务提示”），无头 Edge 走 12 项（登录、列表、相似提示、下次触发、口径指纹、选文件、监控 30/90 天、手机宽度四个页面不横向滚动），报告在 `verify/walkthrough-report.txt`，截图在 `verify/shots/walk-v22/`。
 
-交付前的整体验收是 `npm run verify:acceptance`（`verify/acceptance.mjs`）：对一个接了 MySQL、产物目录、内核账本与真实模型的实例，无头 Edge 以真实用户的操作方式把 13 节 142 项从头走一遍（登录与会话、服务列表、详情、定时、文件入参、用真实模型新建 37 项、升级回退禁用 17 项、第二人规则与权限、监控、接口直连、窄屏、页面健康），停实例再起一次之后核对数据、定时与下载链接都还在；`npm run verify:report -- --out <路径>` 把逐项结果整理成验收清单。
+交付前的整体验收是 `npm run verify:acceptance`（`verify/acceptance.mjs`）：对一个接了 MySQL、产物目录、内核账本与真实模型的实例，无头 Edge 以真实用户的操作方式把 13 节 138 项从头走一遍（登录与会话、服务列表、详情、定时、文件入参、用真实模型新建 37 项、升级回退禁用 17 项、第二人规则与权限、监控、接口直连、窄屏、页面健康），停实例再起一次之后核对数据、定时与下载链接都还在；`npm run verify:report -- --out <路径>` 把逐项结果整理成验收清单。
 
 ## 让真实模型写协议
 
@@ -130,13 +130,15 @@ await demo.close();
 
 | 位置 | 放什么 | 内网改不改 |
 | --- | --- | --- |
-| `platform/ports.ts` | 端口契约。协议平台的实现只直接引用这一个文件 | 不改 |
+| `platform/ports.ts`、`platform/session.ts` | 端口契约与会话契约。协议平台的实现只直接引用这两个文件（`session.ts` 是控制台会话的契约） | 不改；契约只做向后兼容增量（决策 D146） |
 | `platform/index.ts` | 装配入口 `createPlatform`：按 `DSP_PLATFORM` 选本机假实现（local）或内网实现（intranet） | 基本不改 |
-| `platform/config.ts` | 对接层认的全部环境变量（文件头有一览） | 加变量时改 |
+| `platform/config.ts` | 对接层认的全部环境变量（文件头有一览，含宿主契约 `DSP_SESSION_COOKIE` / `DSP_BASE_PATH` / `DSP_TRUST_PROXY`） | 加变量时改 |
 | `platform/local/`、`platform/mysql/`、`platform/model-gateway/` | 本机假实现、MySQL 存储、模型网关客户端（都已实现并验过） | 一般不改 |
-| `platform/intranet/` | 内网对接桩：鉴权、只读查询、语义层、数据权限、凭据、缓存限流、沙箱、渲染、文件解析，每个文件头写明平台事实与要做的事 | **主要改这里** |
+| `platform/intranet/` | 内网对接桩：鉴权与会话、只读查询、语义层、数据权限、凭据、缓存限流、沙箱、渲染、文件解析，每个文件头写明平台事实与要做的事 | **主要改这里** |
 
-守着这条边界的三样东西：`test/architecture.test.ts`（依赖方向；协议平台的实现只引用 `platform/ports.ts` 与装配入口；内网目录只被 `platform/index.ts` 引用；协议平台的实现不读环境变量）；`npm run platform:baseline` / `platform:check`（对接目录以外每个文件的内容哈希基线，内网改完逐一比对）；`npm run platform:sync`（把本地新版本同步到内网目录，不覆盖内网的 `intranet/`）。接好一项的内网端口，就从 `intranet/index.ts` 的 `pending` 里去掉它；启动时终端会列出还没接的。
+对接契约按内网评估报告修订过（决策 D142–D147，`platform/README.md` 的「对接缺陷修订」一节）：数据权限支持平台的 SQL 重写（`authorizeSql`，行级/维度条件）、语义目录是精确清单不是模糊检索、查询端口回传源侧截断标记、控制台会话走 `SessionPort` 且宿主契约可配。平台侧的前置条件（精确目录 REST、截断标记、`auth_sql` 入口暴露等，评估报告第 5 节 PG-1..PG-15）由内网环境逐项落实。
+
+守着这条边界的三样东西：`test/architecture.test.ts`（依赖方向；协议平台的实现只引用 `platform/ports.ts`、`platform/session.ts` 与装配入口；内网目录只被 `platform/index.ts` 引用；协议平台的实现不读环境变量）；`npm run platform:baseline` / `platform:check`（对接目录以外每个文件的内容哈希基线，内网改完逐一比对）；`npm run platform:sync`（把本地新版本同步到内网目录，不覆盖内网的 `intranet/`）。接好一项的内网端口，就从 `intranet/index.ts` 的 `pending` 里去掉它；启动时终端会列出还没接的。
 
 自己起一套装配时的调用顺序（控制台就是这么做的）：`createPlatform(options)` 得到 `platform` → 用 `platform.envSource`（内网给的校验环境，本机自己拼 `CheckEnv`）建 `createCompiler` → `createRuntime({ ports: { ...platform.ports, recorder, scheduler, tools: { …自己的工具端口, ...platform.tools } }, compiler })` → 接口请求 `runtime.handle(GatewayRequest)`、MCP `runtime.mcpTools`、定时 `runtime.runScheduled()`、调试 `runtime.runDebug()`；用完 `platform.close()`。
 

@@ -193,4 +193,10 @@
 | D139 | 接口签名：HMAC-SHA256 签名/校验工具（X-Dsp-Signature: t=,v1=；容差 5 分钟、定时安全比较）；入站验签挂在平台网关 | 开发 | 密钥来源在平台，不在协议里 |
 | D140 | 通知端口：NotifyPort + 发件箱替身（DSP_NOTIFY_DIR 或产物目录 notify/），本机与内网默认；平台有自己的通知服务时替换 | 开发 | 协议里暂无消费点，留给平台内部与后续协议 |
 | D141 | 流式输出：Accept: text/event-stream 推 step/result/error（SSE）；流只做观测，正式交付走普通接口 | 开发 | SSE 响应形状收进 gateway/types |
+| D142 | 对接缺陷 P0-1：DataPermissionPort 加可选 authorizeSql（auth_sql 语义）；sql 工具先走重写、拒绝即不执行，没实现才回退表级 check | 开发 | 只接表级 check 会静默丢行级权限，属安全缺陷；保持向后兼容 |
+| D143 | 对接缺陷 P0-2：SemanticsPort 精确目录契约（listTables / listColumns / enumValues / definitionsFingerprint，保留 describeTable）；禁止用 MCP 模糊检索充数 | 开发 | 平台侧要精确目录 REST 或只读直查语义库（PG-1），内网二选一 |
+| D144 | 对接缺陷 P0-3：QueryResult.truncated?——给了信它，没给保留多取一行与平台上限的保守判断；演示查询显式 false 消除假阳性 | 开发 | queryReadOnly 一万行静默截断且无标记；平台侧补标记（PG-2）后照搬 |
+| D145 | 对接缺陷 P0-4：宿主契约——SessionPort 进 platform/session.ts（契约文件，守卫白名单加它）；控制台会话全走端口；DSP_SESSION_COOKIE / DSP_BASE_PATH / DSP_TRUST_PROXY；部署形态按报告建议 A（独立 Node + nginx 反代 SSO 透传） | 开发 | SSO 发 Cookie 与页面跳转属于平台宿主 |
+| D146 | 边界版本化：ports.ts / session.ts 只做向后兼容增量，破坏性变更升版本并同步基线；本地可跟随契约变更更新 intranet 桩签名与接法文档，不做对接实现 | 开发 | 改契约必须回本地发版，内网基线才不失效 |
+| D147 | 对接缺陷 P0-5 / P0-6 核实：DDL 迁移与产物下载代理 DSP 侧早已就绪（migrations/dsp_tables.sql + harness 内核迁移 SQL；GET /dsp/files/{handle} 鉴权 + 时效 + 归属 + 流式）；本轮重新生成核对、补文档 | 开发 | 评估报告按文档判断（本机无源码） |
 

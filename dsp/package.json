@@ -1,0 +1,46 @@
+{
+  "name": "dsp",
+  "version": "0.1.0",
+  "description": "协议化数据服务运行期与本机控制台：协议校验与编译、执行引擎、通用工具、注册表、网关、调用监控、控制台页面与接口",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "engines": {
+    "node": ">=22.19.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "test": "node --test \"test/*.test.ts\"",
+    "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.front.json",
+    "demo": "node --no-warnings src/adapters/start.ts",
+    "model:check": "node --no-warnings src/platform/model-check.ts",
+    "model:eval": "node --no-warnings eval/run.ts",
+    "test:console": "node --test test/console-api.test.ts test/console-front.test.ts",
+    "test:mysql": "node --test test/mysql-store.test.ts",
+    "test:platform": "node --test test/platform.test.ts",
+    "test:parts": "node --no-warnings scripts/test-parts.mjs",
+    "ddl": "node --no-warnings scripts/ddl.ts",
+    "platform:baseline": "node --no-warnings scripts/platform-boundary.ts baseline",
+    "platform:check": "node --no-warnings scripts/platform-boundary.ts check",
+    "platform:sync": "node --no-warnings scripts/platform-boundary.ts sync",
+    "verify:multi-node": "node --no-warnings verify/multi-node.ts",
+    "verify:load": "node --no-warnings verify/load.ts",
+    "verify:http-extra": "node --no-warnings verify/http-check-extra.ts",
+    "verify:acceptance": "node --no-warnings verify/acceptance.mjs",
+    "verify:report": "node --no-warnings verify/acceptance-report.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "mysql2": "3.22.5",
+    "typescript": "^5.9.0"
+  }
+}

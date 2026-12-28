@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 场景一：纯 JSON 接口。同一数据源的两张表在数据源上关联成一条 SQL（决策 D02），同比在数据库里用窗口函数算；
+     formula 只做聚合与汇总；同时暴露为接口与 MCP 工具。
+     SQL 里的 {{ }} 渲染成类型化字面量，因为平台的只读入口不带绑定参数。 -->
+<protocol xmlns="urn:dsp:protocol:2" id="sales.region.summary">
+
+  <meta name="各大区销售汇总" description="按大区汇总近 N 个月销售额、同比与目标达成率" tags="销售,大区"/>
+
+  <intent>
+    <question>各大区近 12 个月的销售汇总和目标达成率是多少？</question>
+    <paraphrase>大区销售达成情况</paraphrase>
+  </intent>
+
+  <inputs>
+    <param name="months" type="integer" label="统计月数" default="12" range="1,24"/>
+    <param name="region" type="enum" source="d.region.code" label="大区"/>
+  </inputs>
+
+  <flow>
+    <!-- 月度销售额与年度目标都在 dw_sales 上：关联并成一条 SQL（决策 D02），不在 formula 里 join -->
+    <step id="monthly" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s">
+      <sql><![CDATA[
+        SELECT m.region_code, m.month,
+               SUM(m.sales_amt) AS sales_amt,
+               SUM(m.sales_amt) / LAG(SUM(m.sales_amt), 12) OVER (PARTITION BY m.region_code ORDER BY m.month) - 1 AS yoy,
+               MAX(t.target_amt) AS target_amt
+        FROM   dws_sales_region_monthly m
+        JOIN   dim_sales_target t ON m.region_code = t.region_code AND t.year = year(current_date)
+        WHERE  m.month >= add_months(current_date, -{{ inputs.months }})
+        {{#if inputs.region}} AND m.region_code = {{ inputs.region }}{{/if}}
+        GROUP  BY m.region_code, m.month
+      ]]></sql>
+    </step>
+
+    <step id="summary" tool="formula" from="monthly">
+      <aggregate by="region_code">
+        <column func="sum"  field="sales_amt"  as="amount"/>
+        <column func="max"  field="target_amt" as="target"/>
+        <column func="last" field="yoy" as="yoy" orderBy="month"/>
+      </aggregate>
+      <derive name="attainment"><![CDATA[ round(amount / target * 12 / inputs.months, 4) ]]></derive>
+      <sort by="amount desc"/>
+    </step>
+  </flow>
+
+  <outputs>
+    <output name="items" from="summary"/>
+  </outputs>
+
+  <expose>
+    <api method="GET" path="/v1/sales/region-summary" rate="120/min"/>
+    <mcp tool="sales_region_summary" description="各大区销售汇总、同比与目标达成率"/>
+  </expose>
+
+  <!-- 激活前每个用例跑一遍；from 写步骤名，断言行数、字段取值范围、字段等于某值 -->
+  <tests>
+    <case name="default-inputs" label="默认入参：每个大区一行，达成率在 0 到 10 之间">
+      <expect from="summary" rowsMin="1" rowsMax="20"/>
+      <expect from="summary" field="attainment" between="0,10"/>
+    </case>
+    <case name="east-6-months" label="只看一个大区、近 6 个月：只有一行">
+      <with>
+        <param name="region">east</param>
+        <param name="months">6</param>
+      </with>
+      <expect from="summary" rowsMin="1" rowsMax="1"/>
+      <expect from="summary" field="region_code" equals="east"/>
+    </case>
+  </tests>
+
+</protocol>

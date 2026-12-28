@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 场景十一：脚本的写法。三层计算的最后一层：数据源 SQL 算不了，表达式与 formula 也不够用时才用。
+     入参、出参写在协议里；第一版只接受 JS，能力只能是 compute 或留空；
+     沙箱隔离验证通过前，含脚本的版本不能调试，也不能激活。 -->
+<protocol xmlns="urn:dsp:protocol:2" id="sales.region.prosperity">
+
+  <meta name="各大区销售景气指数" description="按大区加权计算销售景气指数" tags="销售,指数"/>
+
+  <inputs>
+    <param name="months" type="integer" label="统计月数" default="12" range="1,24"/>
+  </inputs>
+
+  <flow>
+    <step id="summary" tool="sql" datasource="dw_sales" maxRows="500" timeout="30s">
+      <sql><![CDATA[
+        WITH monthly AS (
+          SELECT region_code, month, SUM(sales_amt) AS sales_amt
+          FROM   dws_sales_region_monthly
+          WHERE  month >= add_months(current_date, -{{ inputs.months }})
+          GROUP  BY region_code, month
+        )
+        SELECT region_code,
+               SUM(sales_amt) AS amount,
+               SUM(sales_amt) / LAG(SUM(sales_amt), 12) OVER (ORDER BY month) - 1 AS yoy
+        FROM   monthly
+        GROUP  BY region_code
+      ]]></sql>
+    </step>
+
+    <step id="index" tool="script" from="summary" timeout="5s">
+      <in  name="items" from="summary"/>
+      <out name="out"   type="json" fields="value:number,byRegion:array"/>
+      <code lang="javascript" capabilities="compute"><![CDATA[
+        export default async function ({ items }) {
+          // 加权：华东、华南权重高。算法需要循环与分支，formula 表达不了
+          const weight = { east: 0.3, south: 0.25, north: 0.2, west: 0.15, northeast: 0.1 };
+          const byRegion = items.map(row => ({ region: row.region_code, index: 100 * (1 + row.yoy) }));
+          const totalWeight = byRegion.reduce((sum, row) => sum + (weight[row.region] ?? 0), 0);
+          const value = totalWeight === 0
+            ? null
+            : byRegion.reduce((sum, row) => sum + row.index * (weight[row.region] ?? 0), 0) / totalWeight;
+          return { out: { value, byRegion } };
+        }
+      ]]></code>
+    </step>
+  </flow>
+
+  <outputs>
+    <output name="items" from="summary"/>
+    <output name="index" from="index.out"/>
+  </outputs>
+
+</protocol>

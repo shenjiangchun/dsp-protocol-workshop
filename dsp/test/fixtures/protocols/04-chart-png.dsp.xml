@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 场景四：ECharts 图表导出 PNG，接口直接返回图片。
+     把 to 改成 svg、媒体类型改成 image/svg+xml 就是矢量图。 -->
+<protocol xmlns="urn:dsp:protocol:2" id="sales.region.summary.chart">
+
+  <meta name="各大区销售额走势图" description="各大区近 N 个月销售额走势图，导出为图片" tags="销售,图表"/>
+
+  <intent>
+    <question>各大区销售额走势图的图片怎么取？</question>
+  </intent>
+
+  <inputs>
+    <param name="months" type="integer" label="统计月数" default="12" range="1,24"/>
+    <param name="region" type="enum" source="d.region.code" label="大区"/>
+  </inputs>
+
+  <flow>
+    <step id="monthly" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s">
+      <sql><![CDATA[
+        SELECT region_code, month, SUM(sales_amt) AS sales_amt
+        FROM   dws_sales_region_monthly
+        WHERE  month >= add_months(current_date, -{{ inputs.months }})
+        {{#if inputs.region}} AND region_code = {{ inputs.region }}{{/if}}
+        GROUP  BY region_code, month
+      ]]></sql>
+    </step>
+
+    <step id="chart" tool="render" to="png" from="monthly" timeout="10s">
+      <out name="out" type="file" media="image/png"/>
+      <opt name="width"  value="1280"/>
+      <opt name="height" value="640"/>
+      <template><![CDATA[{
+        "title": { "text": "各大区销售额走势" },
+        "tooltip": { "trigger": "axis" },
+        "legend": { "top": 8 },
+        "grid": { "left": 56, "right": 24, "top": 56, "bottom": 32 },
+        "xAxis": { "type": "category", "data": {{ seriesBy(monthly, "month", "sales_amt", "region_code").categories }} },
+        "yAxis": { "type": "value", "axisLabel": { "formatter": "{value}" } },
+        "series": {{ seriesBy(monthly, "month", "sales_amt", "region_code").series }}
+      }]]></template>
+    </step>
+  </flow>
+
+  <outputs>
+    <output name="chart" from="chart.out" as="content"/>
+  </outputs>
+
+  <tests>
+    <case name="default-inputs" label="默认入参：能渲染出 PNG 图片文件">
+      <expect from="chart.out" field="media" equals="image/png"/>
+    </case>
+  </tests>
+
+  <expose>
+    <api method="GET" path="/v1/sales/region-summary/trend.png" rate="60/min" returns="chart"/>
+  </expose>
+
+</protocol>

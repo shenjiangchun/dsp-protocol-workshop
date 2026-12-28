@@ -1,0 +1,87 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 场景十二：声明式查询。与 01 号样例是同一个服务，只是查数据不手写 SQL：
+     用 <query> 说清查哪张表、按什么分组、算什么、怎么筛，内核按数据源的方言转写成 SQL，SQL 仍然只在数据源执行。
+     同比用窗口取去年同月；目标来自另一张表；比值与关联才放到 formula（小表胶水）。同时暴露为接口与 MCP 工具。
+     “近 N 个月”只算已经走完的整月：边界在每次调用时算，协议里不写死日期，换一天调用就是另一段的近 N 个月。 -->
+<protocol xmlns="urn:dsp:protocol:2" id="sales.region.summary">
+
+  <meta name="各大区销售汇总" description="按大区汇总近 N 个月销售额、同比与目标达成率" tags="销售,大区"/>
+
+  <intent>
+    <question>各大区近 12 个月的销售汇总和目标达成率是多少？</question>
+    <paraphrase>大区销售达成情况</paraphrase>
+  </intent>
+
+  <inputs>
+    <param name="months" type="integer" label="统计月数" default="12" range="1,24"/>
+    <param name="region" type="enum" source="d.region.code" label="大区"/>
+  </inputs>
+
+  <flow>
+    <!-- 同比要用到 12 个月前的数据：多取 12 个月，下一步再筛回近 N 个月 -->
+    <step id="monthly" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s">
+      <query>
+        <from table="dws_sales_region_monthly"/>
+        <dim name="region_code"/>
+        <dim name="month"/>
+        <agg func="sum" name="sales_amt"/>
+        <win func="lag" name="last_year_amt" of="sales_amt" partitionBy="region_code" order="month asc" offset="12"/>
+        <where>
+          <range name="month" grain="month" last="{{ inputs.months + 12 }}" format="month"/>
+          <!-- 可选筛选：给了大区才生效 -->
+          <cmp name="region_code" op="eq" value="{{ inputs.region }}" when="inputs.region"/>
+        </where>
+      </query>
+    </step>
+
+    <step id="target" tool="sql" datasource="dw_sales" maxRows="500" timeout="10s">
+      <query>
+        <from table="dim_sales_target"/>
+        <dim name="region_code"/>
+        <agg func="max" name="target" field="target_amt"/>
+        <!-- “今年”按调用时的时钟算，不写死 -->
+        <where><cmp name="year" op="eq" value="{{ dateFormat(date(ctx.now), 'YYYY') }}"/></where>
+      </query>
+    </step>
+
+    <step id="summary" tool="formula" from="monthly,target">
+      <join left="monthly" right="target" on="region_code" type="left"/>
+      <!-- 筛回近 N 个完整月，与 <range> 默认的算法一致 -->
+      <filter><![CDATA[ month >= dateFormat(periodStart("month", inputs.months), "YYYY-MM") ]]></filter>
+      <aggregate by="region_code">
+        <column func="sum" field="sales_amt"     as="amount"/>
+        <column func="sum" field="last_year_amt" as="last_year_amount"/>
+        <column func="max" field="target"        as="target"/>
+      </aggregate>
+      <derive name="yoy"><![CDATA[ last_year_amount == null ? null : round(amount / last_year_amount - 1, 4) ]]></derive>
+      <derive name="attainment"><![CDATA[ round(amount / target * 12 / inputs.months, 4) ]]></derive>
+      <sort by="amount desc"/>
+    </step>
+  </flow>
+
+  <outputs>
+    <output name="items" from="summary"/>
+  </outputs>
+
+  <expose>
+    <api method="GET" path="/v1/sales/region-summary" rate="120/min"/>
+    <mcp tool="sales_region_summary" description="各大区销售汇总、同比与目标达成率"/>
+  </expose>
+
+  <!-- 激活前每个用例跑一遍；from 写步骤名，断言行数、字段取值范围、字段等于某值 -->
+  <tests>
+    <case name="default-inputs" label="默认入参：每个大区一行，达成率在 0 到 10 之间">
+      <expect from="summary" rowsMin="1" rowsMax="20"/>
+      <expect from="summary" field="attainment" between="0,10"/>
+    </case>
+    <case name="east-6-months" label="只看一个大区、近 6 个月：只有一行">
+      <with>
+        <param name="region">east</param>
+        <param name="months">6</param>
+      </with>
+      <expect from="summary" rowsMin="1" rowsMax="1"/>
+      <expect from="summary" field="region_code" equals="east"/>
+    </case>
+  </tests>
+
+</protocol>

@@ -1,0 +1,155 @@
+/**
+ * 每轮交给模型的用户消息：环境信息（数据源、表、列、维度、已有服务）、当前协议、最近的对话、这一句要求。
+ *
+ * 模型只看得到这里给出的东西。现在环境信息来自演示数据；接上平台之后，这一段换成从语义管理平台读
+ * 术语、指标、表与字段定义，其余不变。机密列只给列名，不给样例值。
+ */
+import type { Row } from "../../../../core/table.ts";
+import type { InputParam, ProtocolDoc } from "../../../../protocol/model.ts";
+import type { CheckEnv } from "../../../../protocol/rules.ts";
+import { CONSOLE_DATASOURCES, REGION_CODES, demoRowsOf } from "../../demodata.ts";
+import type { DemoRisk, DemoTable } from "../../demodata.ts";
+import { latestOf } from "../../services.ts";
+import type { ConsoleState } from "../../state.ts";
+import type { HistoryEntry } from "../types.ts";
+import { loadXml } from "../../views.ts";
+
+const FENCE = "```";
+const SAMPLE_ROWS = 2;
+const MAX_SERVICES = 12;
+const MAX_HISTORY = 8;
+
+const TYPE_NAME: Readonly<Record<InputParam["type"], string>> = {
+  string: "文本", number: "小数", integer: "整数", boolean: "是否", date: "日期", daterange: "日期区间", enum: "枚举", dimension: "维度", file: "文件",
+};
+const RISK_NAME: Readonly<Record<DemoRisk, string>> = { low: "低敏", internal: "内部", secret: "秘密", confidential: "机密" };
+
+/** 样例行：有月份或日期列的取最新的几行，其余取头几行。 */
+function sampleRows(rows: readonly Row[]): Row[] {
+  const first = rows[0];
+  if (first === undefined) return [];
+  const key = Object.keys(first).find((name) => name === "month" || name === "date" || name.endsWith("_date"));
+  if (key === undefined) return rows.slice(0, SAMPLE_ROWS);
+  let latest: string | undefined;
+  for (const row of rows) {
+    const value = row[key];
+    if (typeof value === "string" && (latest === undefined || value > latest)) latest = value;
+  }
+  return rows.filter((row) => row[key] === latest).slice(0, SAMPLE_ROWS);
+}
+
+/** 样例里机密列只留一个说明，不给值。 */
+function sampleLine(table: DemoTable, row: Row): string {
+  const shown: Record<string, unknown> = {};
+  for (const column of table.columns) shown[column.name] = column.risk === "confidential" ? "（机密列，不给样例）" : row[column.name] ?? null;
+  return JSON.stringify(shown);
+}
+
+/** 数据源、表、列与样例：环境信息的主体。 */
+export function catalogText(now: Date, env?: CheckEnv): string {
+  const lines = ["## 环境信息", "", "### 数据源与表"];
+  for (const ds of CONSOLE_DATASOURCES) {
+    lines.push(`- 数据源 ${ds.id}（${ds.name}，方言 ${ds.dialect}，默认密级：${RISK_NAME[ds.defaultRisk]}）：${ds.description}`);
+    for (const table of ds.tables) {
+      lines.push(`  - 表 ${table.name}：${table.comment}`);
+      for (const column of table.columns) {
+        const risk = column.risk === undefined || column.risk === ds.defaultRisk ? "" : `【${RISK_NAME[column.risk]}列】`;
+        lines.push(`    - ${column.name}（${column.type}）${column.comment}${risk}`);
+      }
+      for (const row of sampleRows(demoRowsOf(table.name, now) ?? [])) lines.push(`    - 样例：${sampleLine(table, row)}`);
+    }
+  }
+  lines.push("", "### 维度（enum 入参的 source）", `- d.region.code：大区编码，取值 ${REGION_CODES.join("、")}`);
+  // 放行了出站地址时，把本机那个“外部系统接口”说清楚；内网的接口目录由对接层给的 catalog 写
+  const demoApi = env?.tools.has("http") === true ? (env.outboundPrefixes ?? []).find((prefix) => prefix.endsWith("/demo-api/")) : undefined;
+  if (demoApi !== undefined) {
+    lines.push(
+      "", "### 外部接口（http 步骤只能访问放行的地址前缀）",
+      `- GET ${demoApi}exchange-rate?date=YYYY-MM-DD&base=USD：某一天美元（或 base 指定的币种）对各币种的汇率，返回 {"date":"YYYY-MM-DD","base":"USD","rates":{"USD":1,"CNY":7.1,"EUR":0.92,"JPY":148.5,"HKD":7.8}}；date 必须给，格式不对回 400`,
+      `- GET ${demoApi}holidays?month=YYYY-MM：某个月的节假日，返回 {"month":"YYYY-MM","days":["YYYY-MM-DD", …]}`,
+    );
+  }
+  return lines.join("\n");
+}
+
+/**
+ * 这个环境里对话能用的工具。查数四件套按环境给；render 只在环境配了渲染目标、http 只在登记了出站白名单、
+ * script 只在沙箱通过隔离自检、llm 只在接了大模型时才教给模型；没列出的工具不要写。
+ */
+export function toolText(env: CheckEnv): string {
+  const usable = ["sql", "formula", "expr", "protocol"].filter((tool) => env.tools.has(tool));
+  const notes: string[] = [];
+  if (env.tools.has("render") && env.renderTargets.size > 0) {
+    usable.push("render");
+    notes.push(`render：把上一步的表格或文本做成文件，能做的格式有 ${[...env.renderTargets].join("、")}。`);
+  }
+  if (env.tools.has("script") && env.sandboxVerified) {
+    usable.push("script");
+    notes.push("script：写一小段 javascript 处理 sql 与 formula 表达不了的逻辑；in 引用的表格按行数组传入，代码写 export default async function ({ 入参名 }) { return { out: … }; }。");
+  }
+  if (env.tools.has("llm") && env.llmAvailable) {
+    usable.push("llm");
+    notes.push("llm：调大模型生成文本（给每行数据写点评、总结这类）；prompt 是模板，用 {{#each}} 把表格行写进提示词，产物是文本。");
+  }
+  const prefixes = env.outboundPrefixes ?? [];
+  if (env.tools.has("http") && prefixes.length > 0) {
+    usable.push("http");
+    notes.push(`http：调用外部接口，只放行这些地址前缀：${prefixes.join("、")}。接口的参数与返回见“外部接口”一节。`);
+  }
+  const blocked = [...env.tools].filter((tool) => !usable.includes(tool));
+  return ["### 能用的工具", `${usable.join("、")}。`, ...notes, ...(blocked.length === 0 ? [] : [`${blocked.join("、")} 不要写（环境里没有，或不由对话生成）。`])].join("\n");
+}
+
+const paramText = (param: InputParam): string => {
+  const parts = [TYPE_NAME[param.type]];
+  if (param.default !== undefined) parts.push(`默认 ${param.default}`);
+  if (param.required) parts.push("必填");
+  if (param.source !== undefined) parts.push(param.source);
+  return `${param.name}（${parts.join("，")}）`;
+};
+
+const exposeText = (doc: ProtocolDoc): string =>
+  doc.expose
+    .map((expose) => (expose.kind === "api" ? `${expose.method} ${expose.urlPath}` : expose.kind === "mcp" ? `MCP ${expose.tool}` : expose.kind === "event" ? `事件 ${expose.topic}` : `定时 ${expose.cron}`))
+    .join("、");
+
+/** 已有的服务：模型可以点名调用已生效的，也可以在它们的基础上改。 */
+export async function servicesText(state: ConsoleState): Promise<string> {
+  const services = (await state.runtime.registry.listServices()).slice(0, MAX_SERVICES);
+  if (services.length === 0) return "### 已有的服务\n（还没有）";
+  const lines = ["### 已有的服务"];
+  for (const service of services) {
+    const latest = latestOf(await state.runtime.registry.listVersions(service.id));
+    const doc = latest === undefined ? undefined : loadXml(latest.xml).doc;
+    const status = !service.enabled ? "已禁用" : service.activeVersion === undefined ? "还没激活，不能被调用" : `v${service.activeVersion} 生效中，可以被调用`;
+    lines.push(`- ${service.id}「${service.name}」（最新 v${latest?.version ?? 0}，${status}）：${doc?.meta.description ?? ""}`);
+    if (doc !== undefined) {
+      const inputs = doc.inputs.map(paramText).join("、");
+      const outputs = doc.outputs.map((output) => output.name).join("、");
+      lines.push(`  入参：${inputs === "" ? "无" : inputs}；输出：${outputs}；暴露：${exposeText(doc) || "无"}`);
+    }
+  }
+  return lines.join("\n");
+}
+
+/** 这一轮用户消息的几个部分。 */
+export interface TurnParts {
+  environment: string;
+  /** 当前协议：修改已有服务，或在没保存的草稿上接着改时给出。 */
+  current?: { xml: string; note: string };
+  history: readonly HistoryEntry[];
+  message: string;
+}
+
+export function turnText(parts: TurnParts): string {
+  const sections = [parts.environment];
+  if (parts.current !== undefined) sections.push(`### 当前协议\n${parts.current.note}\n\n${FENCE}xml\n${parts.current.xml.trim()}\n${FENCE}`);
+  if (parts.history.length > 0) {
+    const turns = parts.history.slice(-MAX_HISTORY).map((entry) => `${entry.role === "user" ? "用户" : "智能体"}：${entry.text}`);
+    sections.push(["### 之前的对话", ...turns].join("\n"));
+  }
+  sections.push(`### 这次的要求\n${parts.message}`);
+  return sections.join("\n\n");
+}
+
+export { FENCE, MAX_HISTORY };

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 场景二：导出 Excel。复用“各大区销售汇总”服务（子协议调用），再补一条明细，渲染成两个工作表。
+     下载经网关代理，逐次校验调用者权限。 -->
+<protocol xmlns="urn:dsp:protocol:2" id="sales.region.summary.export">
+
+  <meta name="各大区销售汇总导出" description="把各大区销售汇总导出为 Excel，含汇总与明细两个工作表" tags="销售,导出"/>
+
+  <intent>
+    <question>各大区销售汇总的 Excel 怎么下载？</question>
+  </intent>
+
+  <inputs>
+    <param name="months" type="integer" label="统计月数" default="12" range="1,24"/>
+  </inputs>
+
+  <flow>
+    <step id="base" tool="protocol" timeout="40s">
+      <call id="sales.region.summary" alias="stable"/>
+      <arg name="months">{{ inputs.months }}</arg>
+      <out name="items"/>
+    </step>
+
+    <!-- 明细只用于展示：超过上限时允许带着截断标记继续 -->
+    <step id="detail" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s" onTruncate="allow">
+      <sql><![CDATA[
+        SELECT region_code, month, sales_amt
+        FROM   dws_sales_region_monthly
+        WHERE  month >= add_months(current_date, -{{ inputs.months }})
+        ORDER  BY region_code, month
+      ]]></sql>
+    </step>
+
+    <step id="workbook" tool="render" to="xlsx" from="base,detail">
+      <out name="out" type="file" media="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+      <sheets>
+        <sheet name="汇总" from="base.items"
+               columns="region_code:大区,amount:销售额,target:目标,yoy:同比,attainment:达成率"
+               formats="amount:#,##0,target:#,##0,yoy:0.0%,attainment:0.0%"/>
+        <sheet name="明细" from="detail"/>
+      </sheets>
+    </step>
+  </flow>
+
+  <outputs>
+    <output name="file" from="workbook.out" as="download" filename="各大区销售汇总.xlsx" ttl="7d"/>
+  </outputs>
+
+  <tests>
+    <case name="default-inputs" label="默认入参：能渲染出 Excel 工作簿文件">
+      <expect from="workbook.out" field="media" equals="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
+    </case>
+  </tests>
+
+  <expose>
+    <api method="GET" path="/v1/sales/region-summary.xlsx" rate="30/min" returns="file"/>
+  </expose>
+
+</protocol>

@@ -73,9 +73,10 @@ npm run platform:sync -- <内网的代码目录> --apply    # 执行；目标里
 | --- | --- | --- |
 | `DSP_SESSION_COOKIE` | `dsp_session` | 会话 Cookie 名。平台反代透传哪个单点登录 Cookie 就设哪个；演示登录与接口鉴权都用它 |
 | `DSP_BASE_PATH` | 空 | 挂在前缀后面的路径前缀（nginx 共享域名时给 `/dsp` 这类）。所有路由（页面、接口、MCP、下载链接）都带它；空串表示整路径透传 |
-| `DSP_TRUST_PROXY` | 不给 | 在可信反向代理之后给 `1`：MCP 入口放开「Host 与 Origin 必须是回环」的检查（鉴权仍由入口完成） |
+| `DSP_TRUSTED_PROXIES` | 空 | 可信反向代理的来源清单（IP/CIDR 逗号分隔）：只对清单里的对端采信转发头（X-Forwarded-Proto）、放开 MCP 回环检查 |
+| `DSP_TRUST_PROXY` | 不给 | 兼容保留：`1` 等价于信任内网私有段与回环；新部署请用 `DSP_TRUSTED_PROXIES` 显式列来源 |
 
-控制台会话走 `SessionPort`（`session.ts`）：`currentUser` 认人，`login` / `logout` 可选。本机实现是演示账号（`local/memory-ports.ts` 的 `createFakeSession`，按令牌认人、按账号名登录）；内网实现是单点登录（`intranet/auth.ts` 的 `createIntranetSession`，只认 Cookie，登录与登出在平台的单点登录里完成）。控制台页面与接口只认端口，演示账号与单点登录是同一种东西的两个实现。
+控制台会话走 `SessionPort`（`session.ts`）：`currentUser` 认人，`login` / `logout` 可选。本机实现是演示账号（`local/memory-ports.ts` 的 `createFakeSession`，按令牌认人、按账号名登录）；内网实现是单点登录（`intranet/auth.ts` 的 `createIntranetSession` 与 `SsoProvider`，只认 Cookie，登录与登出在平台的单点登录里完成）。控制台页面与接口只认端口，演示账号与单点登录是同一种东西的两个实现。会话 Cookie：Path 跟宿主前缀（默认 `/`）、HTTPS（含可信反代声明的 X-Forwarded-Proto）带 Secure；控制台非只读接口带 Origin 时校验与 Host 同源，跨站拒绝（`adapters/console/session.ts`）。
 
 ## 对接缺陷修订（评估报告 P0-1..P0-6，决策 D142–D147）
 

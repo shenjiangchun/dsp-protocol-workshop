@@ -134,6 +134,7 @@ async function createLocalPlatform(options: PlatformOptions): Promise<Platform> 
     sessionCookie: cookieName,
     basePath: options.basePath ?? "",
     trustProxy: options.trustProxy ?? false,
+    trustedProxies: options.trustedProxies ?? [],
     tools,
     ...(notify === undefined ? {} : { notify }),
     ...(outbound === undefined ? {} : { outbound }),

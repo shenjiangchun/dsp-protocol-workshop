@@ -184,6 +184,7 @@ export async function createConsoleState(options: ConsoleOptions = {}): Promise<
     cookieName: platform.sessionCookie,
     basePath: platform.basePath,
     trustProxy: platform.trustProxy,
+    trustedProxies: platform.trustedProxies,
     templates: new Map(),
     seedMods: new Map(),
     notes: new Map(),

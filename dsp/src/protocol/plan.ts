@@ -77,6 +77,10 @@ export type BodyPlan =
       /** 语句引用的表，与每张表被引用的列。 */
       tables: string[];
       columns: Record<string, string[]>;
+      /** 数据源的行数上限（平台侧截断点）；没给按平台通用上限。 */
+      datasourceMaxRows?: number;
+      /** 数据源要求 SQL 重写（行级权限）：权限适配器必须实现 authorizeSql，禁止回退表级 check。 */
+      requiresSqlRewrite?: boolean;
     }
   | { kind: "formula"; ops: FormulaOpPlan[] }
   | { kind: "expr"; expr: ExprFn }

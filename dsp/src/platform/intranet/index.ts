@@ -82,6 +82,7 @@ export async function createIntranetPlatform(options: PlatformOptions): Promise<
     sessionCookie: options.sessionCookie ?? SESSION_COOKIE,
     basePath: options.basePath ?? "",
     trustProxy: options.trustProxy ?? false,
+    trustedProxies: options.trustedProxies ?? [],
     tools,
     // 通知替身（决策 D140）：发件箱落在产物目录下；平台有自己的通知服务时替换这个端口
     notify: createOutboxNotifyPort({ dir: join(artifactDir, "notify"), now: () => now() }),

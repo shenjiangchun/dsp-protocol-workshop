@@ -89,7 +89,8 @@ const DIALECTS: readonly Dialect[] = ["mysql", "opengauss", "postgres", "hive"];
 
 function sqlBody(step: StepNode, body: StepBodyOf<"sql">, scope: ScopeNames, ctx: CompileContext): Extract<BodyPlan, { kind: "sql" }> {
   const datasource = step.datasource ?? "";
-  const declared = ctx.env.datasources.get(datasource)?.dialect;
+  const registered = ctx.env.datasources.get(datasource);
+  const declared = registered?.dialect;
   const dialect: Dialect = (DIALECTS as readonly string[]).includes(declared ?? "") ? (declared as Dialect) : "mysql";
   const where: IssueAt = { path: body.path, line: body.line, stepId: step.id };
   const refs = extractSqlRefs(body.sql, ctx.env.registeredTables);
@@ -110,6 +111,8 @@ function sqlBody(step: StepNode, body: StepBodyOf<"sql">, scope: ScopeNames, ctx
     onTruncate: step.onTruncate,
     tables: refs.tables,
     columns: refs.columns,
+    ...(registered?.maxRows === undefined ? {} : { datasourceMaxRows: registered.maxRows }),
+    ...(registered?.requiresSqlRewrite === true ? { requiresSqlRewrite: true } : {}),
   };
 }
 

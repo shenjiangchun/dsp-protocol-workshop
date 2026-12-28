@@ -39,8 +39,10 @@ export interface ConsoleState {
   cookieName: string;
   /** 反向代理给的前缀（宿主契约 DSP_BASE_PATH）；空串表示没有。 */
   basePath: string;
-  /** 在可信反向代理之后（宿主契约 DSP_TRUST_PROXY）：MCP 入口放开回环地址检查。 */
+  /** 在可信反向代理之后（宿主契约 DSP_TRUST_PROXY）：MCP 入口放开回环地址检查。兼容保留。 */
   trustProxy: boolean;
+  /** 可信反向代理的来源清单（宿主契约 DSP_TRUSTED_PROXIES）：只对这些来源采信转发头、放开 MCP 回环检查。 */
+  trustedProxies: readonly string[];
   /** 由模板生成的服务：服务标识 → 模板。离线智能体只能改这些。 */
   templates: Map<string, Template>;
   /** 这些服务最初保存时的槽位；升级时在它的基础上改。 */

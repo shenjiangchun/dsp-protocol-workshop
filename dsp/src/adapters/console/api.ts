@@ -16,7 +16,7 @@ import type { FixedCase } from "./agent/index.ts";
 import { CONSOLE_DATASOURCES } from "./demodata.ts";
 import { auditRows, callRows, monitorView, rangeOf, serviceNames } from "./monitor.ts";
 import { callStats, listServices, serviceDetail } from "./services.ts";
-import { consoleUserOf, loginCookie, logoutCookie } from "./session.ts";
+import { consoleUserOf, denyCrossSite, loginCookie, logoutCookie, secureCookie } from "./session.ts";
 import type { ConsoleState } from "./state.ts";
 import { debugView, loadXml, previewOf, stepsView } from "./views.ts";
 import { presentedToken } from "../../platform/ports.ts";
@@ -96,12 +96,14 @@ async function login(ctx: Ctx): Promise<Raw> {
   if (login === undefined) return { raw: fail("INPUT", 400, "这个环境不支持页面登录", "从平台的单点登录进入") };
   const result = await login({ headers: ctx.req.headers, cookies: ctx.req.cookies, account: str(ctx.body.userId) ?? "" });
   if (result === null) return { raw: fail("INPUT", 400, `没有这个演示账号：${str(ctx.body.userId) ?? ""}`, "从账号列表里选一个") };
-  return { raw: json(200, { user: consoleUserOf(ctx.state.users, result.user) }, { "Set-Cookie": loginCookie(result.token, ctx.state.cookieName) }) };
+  const secure = secureCookie(ctx.req, ctx.state.trustedProxies);
+  return { raw: json(200, { user: consoleUserOf(ctx.state.users, result.user) }, { "Set-Cookie": loginCookie(result.token, ctx.state.cookieName, ctx.state.basePath, secure) }) };
 }
 
 async function logout(ctx: Ctx): Promise<Raw> {
   await ctx.state.session.logout?.({ scheme: "sso", headers: ctx.req.headers, cookies: ctx.req.cookies });
-  return { raw: json(200, { ok: true }, { "Set-Cookie": logoutCookie(ctx.state.cookieName) }) };
+  const secure = secureCookie(ctx.req, ctx.state.trustedProxies);
+  return { raw: json(200, { ok: true }, { "Set-Cookie": logoutCookie(ctx.state.cookieName, ctx.state.basePath, secure) }) };
 }
 
 async function datasources(ctx: Ctx): Promise<unknown> {
@@ -396,6 +398,7 @@ export async function handleApi(state: ConsoleState, req: GatewayRequest): Promi
   const path = req.path.replace(/^\/console\/api\/?/, "").replace(/\/$/, "");
   const found = matchRoute(req.method.toUpperCase(), path);
   if (found === undefined) return notFound(`没有这个接口：${req.method} /console/api/${path}`);
+  if (denyCrossSite(req)) return fail("FORBIDDEN", 403, "跨站请求被拒绝", "Origin 与 Host 不一致；带 Origin 的非只读请求必须来自同源页面");
   const su = await state.session.currentUser({ scheme: "sso", headers: req.headers, cookies: req.cookies });
   const user = su === null ? null : consoleUserOf(state.users, su);
   if (user === null && !found.route.public) return unauthorized();

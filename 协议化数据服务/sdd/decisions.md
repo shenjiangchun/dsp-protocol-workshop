@@ -200,5 +200,29 @@
 | D146 | 边界版本化：ports.ts / session.ts 只做向后兼容增量，破坏性变更升版本并同步基线；本地可跟随契约变更更新 intranet 桩签名与接法文档，不做对接实现 | 开发 | 改契约必须回本地发版，内网基线才不失效 |
 | D147 | 对接缺陷 P0-5 / P0-6 核实：DDL 迁移与产物下载代理 DSP 侧早已就绪（migrations/dsp_tables.sql + harness 内核迁移 SQL；GET /dsp/files/{handle} 鉴权 + 时效 + 归属 + 流式）；本轮重新生成核对、补文档 | 开发 | 评估报告按文档判断（本机无源码） |
 | D148 | 探索性测试发现两处真实缺陷：① 宿主前缀下下载/交付地址缺前缀（deliver.ts 硬编码 FILES_PREFIX）→ GatewayOptions.basePath 贯通网关与 MCP 交付；② 前缀下上传被当 JSON 解析（http-server 按裸路径判 raw）→ toGatewayRequest 等支持 basePath。另修文档漂移：表 3-14 十七个端口 → 二十二个端口契约，表 3-18 补 session.ts，架构测试表述与演示图过时句一并改 | 开发 | 宿主契约 13 项实测全过；intranet 启动 CheckEnv 未对接时按设计 fail-closed；Git Bash 路径转换被配置守卫正确拒绝 |
+| D149 | 外网修复包 P0-1：数据源登记 requiresSqlRewrite；编译期从 CheckEnv 盖到计划，运行期适配器没实现 authorizeSql 一律拒绝，禁止回退表级 check | 开发 | 只接表级 check 会静默丢行级权限 |
+| D150 | 外网修复包 P0-2：authorizeSql 放行必带语句，只回「允许」不给语句按适配器协议错误拒绝执行（fail-closed） | 开发 | 走重写入口就交语句 |
+| D151 | 外网修复包 P0-3：截断上限取步骤/平台/数据源三者最小值（DatasourceInfo.maxRows → datasourceMaxRows）；适配器行数等于上限时置 truncated；补 9999/10000/10001 边界测试 | 开发 | 平台源静默压一万行，边界会误判 |
+| D152 | 外网修复包 P1-1：DSP_TRUSTED_PROXIES（IP/CIDR 清单）取代布尔信任；请求带 remoteAddress；只对可信来源采信转发头、放开 MCP 回环检查；DSP_TRUST_PROXY=1 兼容保留 | 开发 | 布尔信任等于信任伪造的转发头 |
+| D153 | 外网修复包 P1-2：会话 Cookie Path 跟宿主前缀、HTTPS 带 Secure；控制台非只读接口 Origin 与 Host 同源校验，跨站拒绝 | 开发 | 前缀部署下 Cookie 只发给前缀 |
+| D154 | 外网修复包 P1-3/P1-4：.gitattributes（eol=lf）防 CRLF 假失败；四份规格（001/002/003/006）补齐 SSO、精确目录、截断、authorizeSql、宿主契约与迁移说明 | 开发 | 内网侧 SsoProvider 与 /console/api/sso/* 随 sync 合并 |
+| D149 | 外网修复包 P0-1：数据源登记 requiresSqlRewrite；编译期从 CheckEnv 盖到计划，运行期适配器没实现 authorizeSql 一律拒绝，禁止回退表级 check | 开发 | 只接表级 check 会静默丢行级权限 |
+| D150 | 外网修复包 P0-2：authorizeSql 放行必带语句，只回「允许」不给语句按适配器协议错误拒绝执行（fail-closed） | 开发 | 走重写入口就交语句 |
+| D151 | 外网修复包 P0-3：截断上限取步骤/平台/数据源三者最小值（DatasourceInfo.maxRows → datasourceMaxRows）；适配器行数等于上限时置 truncated；补 9999/10000/10001 边界测试 | 开发 | 平台源静默压一万行，边界会误判 |
+| D152 | 外网修复包 P1-1：DSP_TRUSTED_PROXIES（IP/CIDR 清单）取代布尔信任；请求带 remoteAddress；只对可信来源采信转发头、放开 MCP 回环检查；DSP_TRUST_PROXY=1 兼容保留 | 开发 | 布尔信任等于信任伪造的转发头 |
+| D153 | 外网修复包 P1-2：会话 Cookie Path 跟宿主前缀、HTTPS 带 Secure；控制台非只读接口 Origin 与 Host 同源校验，跨站拒绝 | 开发 | 前缀部署下 Cookie 只发给前缀 |
+| D154 | 外网修复包 P1-3/P1-4：.gitattributes（eol=lf）防 CRLF 假失败；四份规格（001/002/003/006）补齐 SSO、精确目录、截断、authorizeSql、宿主契约与迁移说明 | 开发 | 内网侧 SsoProvider 与 /console/api/sso/* 随 sync 合并 |
 | D148 | 探索性测试发现两处真实缺陷：① 宿主前缀下下载/交付地址缺前缀（deliver.ts 硬编码 FILES_PREFIX）→ GatewayOptions.basePath 贯通网关与 MCP 交付；② 前缀下上传被当 JSON 解析（http-server 按裸路径判 raw）→ toGatewayRequest 等支持 basePath。另修文档漂移：表 3-14 十七个端口 → 二十二个端口契约，表 3-18 补 session.ts，架构测试表述与演示图过时句一并改 | 开发 | 宿主契约 13 项实测全过；intranet 启动 CheckEnv 未对接时按设计 fail-closed；Git Bash 路径转换被配置守卫正确拒绝 |
+| D149 | 外网修复包 P0-1：数据源登记 requiresSqlRewrite；编译期从 CheckEnv 盖到计划，运行期适配器没实现 authorizeSql 一律拒绝，禁止回退表级 check | 开发 | 只接表级 check 会静默丢行级权限 |
+| D150 | 外网修复包 P0-2：authorizeSql 放行必带语句，只回「允许」不给语句按适配器协议错误拒绝执行（fail-closed） | 开发 | 走重写入口就交语句 |
+| D151 | 外网修复包 P0-3：截断上限取步骤/平台/数据源三者最小值（DatasourceInfo.maxRows → datasourceMaxRows）；适配器行数等于上限时置 truncated；补 9999/10000/10001 边界测试 | 开发 | 平台源静默压一万行，边界会误判 |
+| D152 | 外网修复包 P1-1：DSP_TRUSTED_PROXIES（IP/CIDR 清单）取代布尔信任；请求带 remoteAddress；只对可信来源采信转发头、放开 MCP 回环检查；DSP_TRUST_PROXY=1 兼容保留 | 开发 | 布尔信任等于信任伪造的转发头 |
+| D153 | 外网修复包 P1-2：会话 Cookie Path 跟宿主前缀、HTTPS 带 Secure；控制台非只读接口 Origin 与 Host 同源校验，跨站拒绝 | 开发 | 前缀部署下 Cookie 只发给前缀 |
+| D154 | 外网修复包 P1-3/P1-4：.gitattributes（eol=lf）防 CRLF 假失败；四份规格（001/002/003/006）补齐 SSO、精确目录、截断、authorizeSql、宿主契约与迁移说明 | 开发 | 内网侧 SsoProvider 与 /console/api/sso/* 随 sync 合并 |
+| D149 | 外网修复包 P0-1：数据源登记 requiresSqlRewrite；编译期从 CheckEnv 盖到计划，运行期适配器没实现 authorizeSql 一律拒绝，禁止回退表级 check | 开发 | 只接表级 check 会静默丢行级权限 |
+| D150 | 外网修复包 P0-2：authorizeSql 放行必带语句，只回「允许」不给语句按适配器协议错误拒绝执行（fail-closed） | 开发 | 走重写入口就交语句 |
+| D151 | 外网修复包 P0-3：截断上限取步骤/平台/数据源三者最小值（DatasourceInfo.maxRows → datasourceMaxRows）；适配器行数等于上限时置 truncated；补 9999/10000/10001 边界测试 | 开发 | 平台源静默压一万行，边界会误判 |
+| D152 | 外网修复包 P1-1：DSP_TRUSTED_PROXIES（IP/CIDR 清单）取代布尔信任；请求带 remoteAddress；只对可信来源采信转发头、放开 MCP 回环检查；DSP_TRUST_PROXY=1 兼容保留 | 开发 | 布尔信任等于信任伪造的转发头 |
+| D153 | 外网修复包 P1-2：会话 Cookie Path 跟宿主前缀、HTTPS 带 Secure；控制台非只读接口 Origin 与 Host 同源校验，跨站拒绝 | 开发 | 前缀部署下 Cookie 只发给前缀 |
+| D154 | 外网修复包 P1-3/P1-4：.gitattributes（eol=lf）防 CRLF 假失败；四份规格（001/002/003/006）补齐 SSO、精确目录、截断、authorizeSql、宿主契约与迁移说明 | 开发 | 内网侧 SsoProvider 与 /console/api/sso/* 随 sync 合并 |
 

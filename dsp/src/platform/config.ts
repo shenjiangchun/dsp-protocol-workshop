@@ -13,6 +13,8 @@
  *   DSP_SESSION_COOKIE=dsp_session  会话 Cookie 名（宿主契约）：平台的反代透传哪个 Cookie 就设哪个；默认 dsp_session
  *   DSP_BASE_PATH=/dsp           挂在前缀后面的路径前缀（宿主契约）：nginx 共享域名时给；默认空（整路径透传不用给）
  *   DSP_TRUST_PROXY=1            在可信反向代理之后（宿主契约）：MCP 入口放开「Host 必须是回环」的检查；默认不给
+ *   DSP_TRUSTED_PROXIES=10.0.0.0/8,127.0.0.1  可信反向代理的来源清单（CIDR 逗号分隔）：只对清单里的来源采信转发头（X-Forwarded-Proto）
+ *                                与放开 MCP 回环检查；设了它就不用 DSP_TRUST_PROXY（后者按信任内网私有段处理，仅作兼容保留）
  *   模型网关：DSP_LLM_CONFIG=<yml 路径>，或 DSP_LLM_BASE_URL / DSP_LLM_API_KEY / DSP_LLM_MODEL 三项；
  *            可选 DSP_LLM_PROTOCOL、DSP_LLM_FALLBACK_MODEL。读取规则在 model-gateway/config.ts
  *
@@ -46,6 +48,7 @@ export const PLATFORM_ENV = {
   sessionCookie: "DSP_SESSION_COOKIE",
   basePath: "DSP_BASE_PATH",
   trustProxy: "DSP_TRUST_PROXY",
+  trustedProxies: "DSP_TRUSTED_PROXIES",
 } as const;
 
 /**
@@ -78,8 +81,10 @@ export interface PlatformOptions {
   sessionCookie?: string;
   /** 挂在前缀后面的路径前缀（宿主契约 DSP_BASE_PATH）；默认空。 */
   basePath?: string;
-  /** 在可信反向代理之后（宿主契约 DSP_TRUST_PROXY）；默认不是。 */
+  /** 在可信反向代理之后（宿主契约 DSP_TRUST_PROXY）；默认不是。兼容保留：等价于信任内网私有段。 */
   trustProxy?: boolean;
+  /** 可信反向代理的来源清单（宿主契约 DSP_TRUSTED_PROXIES）：IP 或 CIDR；只对这些来源采信转发头。 */
+  trustedProxies?: string[];
   /** 真的切到备用模型时回调：只有失败种类、状态码与模型名。 */
   onModelFallback?: (info: FallbackInfo) => void;
 }
@@ -144,6 +149,12 @@ export function platformOptionsFromEnv(env: NodeJS.ProcessEnv): PlatformCli {
   if (basePath !== "") platform.basePath = basePath;
   const trustProxy = (text(env[PLATFORM_ENV.trustProxy]) ?? "").toLowerCase();
   if (trustProxy !== "") platform.trustProxy = ["1", "true", "yes"].includes(trustProxy);
+  const trustedProxies = (text(env[PLATFORM_ENV.trustedProxies]) ?? "").split(",").map((entry) => entry.trim()).filter((entry) => entry !== "");
+  if (trustedProxies.length > 0) platform.trustedProxies = trustedProxies;
+  // 兼容保留：DSP_TRUST_PROXY=1 等价于信任内网私有段与回环（新的部署请用 DSP_TRUSTED_PROXIES 显式列来源）
+  if (platform.trustProxy === true && platform.trustedProxies === undefined) {
+    platform.trustedProxies = ["127.0.0.0/8", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
+  }
   const historyDays = positive(text(env[PLATFORM_ENV.historyDays]), PLATFORM_ENV.historyDays);
   return {
     platform,

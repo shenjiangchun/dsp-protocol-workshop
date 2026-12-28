@@ -25,6 +25,10 @@ export interface DatasourceInfo {
   defaultRisk?: RiskLevel;
   /** 数据源被标记为强制评审：它上面的服务须第二人激活。 */
   forceReview?: boolean;
+  /** 平台侧的行数上限（源会静默压到它）；内核按它判断截断，适配器在返回行数等于它时置 truncated。 */
+  maxRows?: number;
+  /** 该数据源的权限只能靠 SQL 重写落实（行级/维度）：权限适配器必须实现 authorizeSql，禁止回退表级 check。 */
+  requiresSqlRewrite?: boolean;
 }
 
 /** 数据源目录。 */
@@ -128,7 +132,10 @@ export interface SqlRewriteRequest {
 export interface SqlRewriteDecision {
   allowed: boolean;
   denyReason?: string;
-  /** 平台重写后的语句（行级/维度条件在这里）；allowed 且给了就用它执行。 */
+  /**
+   * 放行时给的语句：平台重写后的（行级/维度条件在这里）；没有行级条件时回原句。
+   * 允许但没给语句是适配器的协议错误，内核按拒绝处理（fail-closed）。
+   */
   sql?: string;
 }
 

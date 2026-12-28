@@ -21,6 +21,8 @@ export interface GatewayRequest {
   /** 请求头，键一律小写。 */
   headers: Record<string, string>;
   cookies: Record<string, string>;
+  /** 对端的地址（http 适配器填）：判断可信反代与采信转发头用。 */
+  remoteAddress?: string;
   /** POST 的 JSON 请求体。 */
   body?: unknown;
   signal?: AbortSignal;

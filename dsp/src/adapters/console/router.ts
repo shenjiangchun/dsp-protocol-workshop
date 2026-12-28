@@ -49,7 +49,7 @@ export function createConsoleGateway(state: ConsoleState, options: ConsoleGatewa
         if (path.startsWith("/console/static/")) return (await serveFront(path)) ?? page(404, `页面文件不存在：${path}`);
         return page(404, `路径不存在：${path}`);
       }
-      if (path === "/mcp") return handleMcp(state.runtime, request, { ...options.mcp, trustProxy: state.trustProxy });
+      if (path === "/mcp") return handleMcp(state.runtime, request, { ...options.mcp, trustProxy: state.trustProxy, trustedProxies: state.trustedProxies });
       if (path.startsWith("/demo-api/")) return handleDemoApi(request);
       return state.runtime.gateway.handle(request);
     },

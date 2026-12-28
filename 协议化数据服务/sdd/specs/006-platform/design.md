@@ -64,3 +64,20 @@ const platform = await createPlatform({ mode, env, now, compile, users, mysqlUrl
 - **不静态依赖内核包**：dsp 的运行期保持零运行期依赖，内核是同级目录的包，按路径动态加载；账本的库由对接层给，绑定只负责把连接交给内核。
 - **签名只覆盖声明**：改实现不改声明时签名不变，否则每次内部重构都要更新加载计划；声明变了（多了有副作用的工具）必须重新确认。
 - **基线是内容哈希而不是 git**：本地工作区不是 git 仓库，内网走什么版本管理也不确定；哈希与换行符无关，两边记出的结果一样。
+
+
+## 对接契约修订（2026-12-28，决策 D142–D152）
+
+内网评估报告与外网修复包之后的契约全集（细节在 `dsp/src/platform/README.md` 的「宿主契约」与「对接缺陷修订」两节）：
+
+- `DataPermissionPort.authorizeSql`（auth_sql 语义；放行必带语句；`DatasourceInfo.requiresSqlRewrite` 时禁止回退 check）。
+- `SemanticsPort` 精确目录：`listTables / listColumns / enumValues / definitionsFingerprint`（禁止模糊检索充数）。
+- `QueryResult.truncated`（源侧截断事实）；`DatasourceInfo.maxRows`（数据源行数上限）。
+- 控制台会话 `SessionPort`（`platform/session.ts`，与 ports.ts 同级契约文件）：本机演示账号与内网单点登录（含 `SsoProvider`）是同一种东西的两个实现。
+- 宿主契约环境变量：`DSP_SESSION_COOKIE`、`DSP_BASE_PATH`（下载/交付地址、路由、上传读取、会话 Cookie 的 Path 全带它）、`DSP_TRUSTED_PROXIES`（CIDR 清单，只对可信来源采信转发头、放开 MCP 回环检查；`DSP_TRUST_PROXY=1` 兼容保留）。
+- 会话 Cookie：Path 跟宿主前缀、HTTPS 带 Secure；非只读控制台接口带 Origin 时校验与 Host 同源（跨站拒绝）。
+- 迁移：`npm run ddl` → `migrations/dsp_tables.sql`（_prod/_uat）；内核三张表在 harness 的 `migrations/keel_command_store.sql`；进平台时放平台 `DB_scripts` 建表流程。
+
+## 完成情况（补充，2026-12-28 晚）
+
+`test/architecture.test.ts` 6 项（白名单含 `platform/session.ts`）、`test/platform.test.ts` 13 项、`test/integration-contract.test.ts` 22 项；全量 dsp 2022 项 0 失败；基线 329+11 双方向一致；宿主契约 13 项真实实例实测全过。内网侧另有 `SsoProvider` 与 `/console/api/sso/*` 三个入口（内网实现，随 sync 合并）。

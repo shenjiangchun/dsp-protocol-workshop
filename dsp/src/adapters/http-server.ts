@@ -173,6 +173,7 @@ export async function toGatewayRequest(req: IncomingMessage, res: ServerResponse
       query: parseQuery(url.search),
       headers,
       cookies: parseCookies(headers.cookie),
+      remoteAddress: req.socket.remoteAddress ?? "",
       body,
       signal: controller.signal,
     },

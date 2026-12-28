@@ -45,7 +45,7 @@ import { extractSqlRefs } from "./sqlrefs.ts";
 
 /** 校验时需要的登记信息与平台策略。 */
 export interface CheckEnv {
-  datasources: Map<string, { dialect: string; defaultRisk?: RiskLevel; forceReview?: boolean }>;
+  datasources: Map<string, { dialect: string; defaultRisk?: RiskLevel; forceReview?: boolean; maxRows?: number; requiresSqlRewrite?: boolean }>;
   /** 表名 → 登记的列名。 */
   registeredTables: Map<string, string[]>;
   tools: Set<string>;

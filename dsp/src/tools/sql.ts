@@ -27,7 +27,7 @@ async function runSql(call: ToolCall): Promise<ToolResult> {
   if (!query) {
     fail(call, { code: "TOOL", message: "没有接查询端口，无法执行 SQL", hint: "部署时需要接入查询端口（ports.query）" });
   }
-  const maxRows = maxRowsOf(body.maxRows, rt.limits.maxRowsPerSource);
+  const maxRows = maxRowsOf(body.maxRows, rt.limits.maxRowsPerSource, body.datasourceMaxRows);
   const context = portContext(call);
   rt.countDbCall();
   let result: QueryResult;
@@ -46,10 +46,10 @@ async function runSql(call: ToolCall): Promise<ToolResult> {
   const table = tableOf(call, result);
   const rows = table.rows.length;
   // 适配器给了源侧截断标记就以它为准（新契约）；没给（旧契约）保留「多取一行」与平台上限的保守判断：
-  // 拿到平台上限那么多行时分不清是正好这么多还是被平台压掉了，只能当作可能被截断。
+  // 拿到上限那么多行时分不清是正好这么多还是被压掉了，只能当作可能被截断。上限取步骤声明、平台上限与数据源上限的最小值。
   const sourceTruncated = result.truncated === true;
-  const atPlatformCap = maxRows === rt.limits.maxRowsPerSource;
-  const maybeTruncated = sourceTruncated || rows > maxRows || (result.truncated === undefined && atPlatformCap && rows === maxRows);
+  const atCap = maxRows === capOf(rt.limits.maxRowsPerSource, body.datasourceMaxRows);
+  const maybeTruncated = sourceTruncated || rows > maxRows || (result.truncated === undefined && atCap && rows === maxRows);
   if (!maybeTruncated) return { products: { out: table } };
   if (body.onTruncate !== "allow") {
     fail(call, {
@@ -138,8 +138,23 @@ async function authorizedSql(call: ToolCall, body: SqlBody): Promise<string> {
         hint: "需要取得这些表的读取权限；请向管理员申请，或去掉协议里用到这些表的地方",
       });
     }
-    // 平台重写过的语句（行级/维度条件）就是要执行的语句；没重写就执行原句。
-    return typeof decision.sql === "string" && decision.sql.trim() !== "" ? decision.sql : rendered;
+    // 放行必须同时给出要执行的语句（重写后的或原句）：适配器走重写入口却只回「允许」不给语句，按协议错误拒绝执行（fail-closed）。
+    if (typeof decision.sql !== "string" || decision.sql.trim() === "") {
+      fail(call, {
+        code: "FORBIDDEN",
+        message: "数据权限适配器返回了允许但没有给出要执行的语句",
+        hint: "authorizeSql 放行时必须带 sql（重写后的语句；没有行级条件时回原句）——这是适配器的协议错误，修复前不会执行查询",
+      });
+    }
+    // 平台给的语句（行级/维度条件在这里）就是要执行的语句。
+    return decision.sql;
+  }
+  if (body.requiresSqlRewrite === true) {
+    fail(call, {
+      code: "FORBIDDEN",
+      message: "这个数据源要求 SQL 重写鉴权，但权限适配器没有实现 authorizeSql",
+      hint: "数据源登记为 requiresSqlRewrite（行级/维度权限只能靠重写落实）：适配器必须实现 authorizeSql，禁止回退表级 check；未实现前一律拒绝",
+    });
   }
   await checkPermission(call, tables);
   return rendered;
@@ -203,10 +218,18 @@ function permissionTables(body: SqlBody): Array<{ table: string; columns: string
   return tables;
 }
 
-/** 行数上限：步骤声明的与平台上限取小。声明不是有效数字时用平台上限。 */
-function maxRowsOf(declared: number, cap: number): number {
-  const limit = Number.isFinite(declared) ? Math.floor(declared) : Number.isFinite(cap) ? cap : 0;
-  return Math.max(0, Math.min(limit, cap));
+/** 行数上限：步骤声明的、平台上限与数据源上限取小。声明不是有效数字时用平台/数据源上限。 */
+function maxRowsOf(declared: number, platformCap: number, datasourceCap?: number): number {
+  const limit = Number.isFinite(declared) ? Math.floor(declared) : Number.isFinite(platformCap) ? platformCap : 0;
+  return Math.max(0, Math.min(limit, capOf(platformCap, datasourceCap)));
+}
+
+/** 平台上限与数据源上限取小（数据源没给就按平台上限）。 */
+function capOf(platformCap: number, datasourceCap?: number): number {
+  if (datasourceCap !== undefined && Number.isFinite(datasourceCap) && datasourceCap > 0) {
+    return Number.isFinite(platformCap) ? Math.min(platformCap, Math.floor(datasourceCap)) : Math.floor(datasourceCap);
+  }
+  return platformCap;
 }
 
 function tableOf(call: ToolCall, result: QueryResult): Table {

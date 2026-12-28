@@ -9,11 +9,12 @@ import type { SqlRewriteRequest } from "../src/platform/ports.ts";
 import { platformOptionsFromEnv, PLATFORM_ENV } from "../src/platform/config.ts";
 import { createAuthenticator, createFakeSession } from "../src/platform/local/memory-ports.ts";
 import { createIntranetSession } from "../src/platform/intranet/auth.ts";
-import { consoleUserOf, loginCookie, logoutCookie } from "../src/adapters/console/session.ts";
+import { consoleUserOf, denyCrossSite, loginCookie, logoutCookie } from "../src/adapters/console/session.ts";
 import { consoleSemanticsPort } from "../src/adapters/console/semantics.ts";
 import { createConsoleGateway } from "../src/adapters/console/router.ts";
 import type { ConsoleState } from "../src/adapters/console/state.ts";
 import type { GatewayRequest } from "../src/gateway/types.ts";
+import { isSecureRequest, isTrustedProxy } from "../src/platform/session.ts";
 import { FileRegistry, deliver } from "../src/gateway/deliver.ts";
 import type { DeliverInput } from "../src/gateway/deliver.ts";
 import type { Plan } from "../src/protocol/plan.ts";
@@ -48,6 +49,16 @@ const request = (path: string, extra: Partial<GatewayRequest> = {}): GatewayRequ
   cookies: {},
   ...extra,
 });
+
+/** 用给定对端地址打 MCP 入口；走到更深层（状态为 0）说明没被回环守卫拒绝。 */
+async function mcpStatus(gateway: ReturnType<typeof createConsoleGateway>, remoteAddress: string): Promise<number> {
+  try {
+    const out = await gateway.handle(request("/dsp/mcp", { method: "POST", headers: { host: "evil.example.com" }, remoteAddress }));
+    return (out as { status: number }).status;
+  } catch {
+    return 0;
+  }
+}
 
 describe("D142：数据权限的 SQL 重写（authorizeSql）", () => {
   test("适配器给了重写语句就用它执行，表级 check 不再调用", async () => {
@@ -104,6 +115,26 @@ describe("D142：数据权限的 SQL 重写（authorizeSql）", () => {
     assert.equal(permission.calls.length, 1, "回退到 check");
     assert.equal(query.calls.length, 0);
   });
+
+  test("数据源要求 SQL 重写（requiresSqlRewrite）时禁止回退表级 check", async () => {
+    const permission = new FakePermissionPort();
+    const query = new FakeQueryPort();
+    const rt = makeRuntime({ ports: { query, permission } });
+    const error = await expectDsp(async () => sqlTool.run(makeCall(sqlStep({ requiresSqlRewrite: true }), { rt })), "FORBIDDEN");
+    assert.match(error.message, /要求 SQL 重写鉴权/);
+    assert.equal(permission.calls.length, 0, "不许回退");
+    assert.equal(query.calls.length, 0);
+  });
+
+  test("放行却没给语句是适配器协议错误，按拒绝处理", async () => {
+    const permission = new FakePermissionPort();
+    permission.authorizeSql = async () => ({ allowed: true });
+    const query = new FakeQueryPort();
+    const rt = makeRuntime({ ports: { query, permission } });
+    const error = await expectDsp(async () => sqlTool.run(makeCall(sqlStep(), { rt })), "FORBIDDEN");
+    assert.match(error.message, /允许但没有给出要执行的语句/);
+    assert.equal(query.calls.length, 0);
+  });
 });
 
 describe("D144：源侧截断标记（QueryResult.truncated）", () => {
@@ -136,6 +167,34 @@ describe("D144：源侧截断标记（QueryResult.truncated）", () => {
     const rt = makeRuntime({ ports: { query }, limits: { maxRowsPerSource: 100 } });
     const error = await expectDsp(async () => sqlTool.run(makeCall(sqlStep({ maxRows: 100 }), { rt })), "TRUNCATED");
     assert.match(error.message, /可能被截断/);
+  });
+
+  test("数据源上限（datasourceMaxRows）参与截断判断：9999/10000/10001 边界", async () => {
+    // 数据源上限 10000：请求 10001 行，源给满 10001 行 → 多出的一行说明还有更多
+    const more = new FakeQueryPort();
+    more.respond = () => ({ table: rowsTable(10001), elapsedMs: 1 });
+    const rtMore = makeRuntime({ ports: { query: more }, limits: { maxRowsPerSource: 10000 } });
+    const errorMore = await expectDsp(async () => sqlTool.run(makeCall(sqlStep({ maxRows: 10000, datasourceMaxRows: 10000 }), { rt: rtMore })), "TRUNCATED");
+    assert.match(errorMore.message, /超过 10000 行/);
+    // 正好 10000 行、旧适配器不给标记：上限处取满，保守当截断
+    const exact = new FakeQueryPort();
+    exact.respond = () => ({ table: rowsTable(10000), elapsedMs: 1 });
+    const rtExact = makeRuntime({ ports: { query: exact }, limits: { maxRowsPerSource: 10000 } });
+    const errorExact = await expectDsp(async () => sqlTool.run(makeCall(sqlStep({ maxRows: 10000, datasourceMaxRows: 10000 }), { rt: rtExact })), "TRUNCATED");
+    assert.match(errorExact.message, /可能被截断/);
+    // 9999 行：没到上限，正常返回
+    const below = new FakeQueryPort();
+    below.respond = () => ({ table: rowsTable(9999), elapsedMs: 1 });
+    const rtBelow = makeRuntime({ ports: { query: below }, limits: { maxRowsPerSource: 10000 } });
+    const result = await sqlTool.run(makeCall(sqlStep({ maxRows: 10000, datasourceMaxRows: 10000 }), { rt: rtBelow }));
+    assert.equal(result.truncated, undefined);
+    // 数据源上限比步骤声明更小：按数据源上限裁
+    const tight = new FakeQueryPort();
+    tight.respond = () => ({ table: rowsTable(1000), elapsedMs: 1 });
+    const rtTight = makeRuntime({ ports: { query: tight }, limits: { maxRowsPerSource: 10000 } });
+    const errorTight = await expectDsp(async () => sqlTool.run(makeCall(sqlStep({ maxRows: 5000, datasourceMaxRows: 1000 }), { rt: rtTight })), "TRUNCATED");
+    assert.match(errorTight.message, /可能被截断/);
+    assert.equal(tight.calls[0]?.options.maxRows, 1001, "按数据源上限 1000 多取一行");
   });
 });
 
@@ -232,6 +291,29 @@ describe("D145：控制台会话与宿主契约", () => {
     const gateway = createConsoleGateway({ basePath: "/dsp", trustProxy: false } as unknown as ConsoleState);
     const out = await gateway.handle(request("/dsp/mcp", { method: "POST", headers: { host: "evil.example.com" } }));
     assert.equal(out.status, 403);
+  });
+
+  test("可信反代清单：对端在 CIDR 里才放开 MCP 回环检查、才采信转发头", async () => {
+    const trusted = createConsoleGateway({ basePath: "/dsp", trustProxy: false, trustedProxies: ["10.1.0.0/16"] } as unknown as ConsoleState);
+    assert.notEqual(await mcpStatus(trusted, "10.1.2.3"), 403, "对端在可信清单里不按回环拒绝");
+    assert.equal(await mcpStatus(trusted, "203.0.113.7"), 403, "对端不在清单里仍然 403");
+    // matcher 的边界：网段内、网段外、IPv6、坏地址
+    assert.equal(isTrustedProxy("10.1.255.254", ["10.1.0.0/16"]), true);
+    assert.equal(isTrustedProxy("10.2.0.1", ["10.1.0.0/16"]), false);
+    assert.equal(isTrustedProxy("::1", ["::1"]), true);
+    assert.equal(isTrustedProxy(undefined, ["10.0.0.0/8"]), false);
+    assert.equal(isSecureRequest({ headers: { "x-forwarded-proto": "https" } }, "10.1.2.3", ["10.1.0.0/16"]), true, "可信反代声明的 https 被采信");
+    assert.equal(isSecureRequest({ headers: { "x-forwarded-proto": "https" } }, "203.0.113.7", ["10.1.0.0/16"]), false, "不可信来源的转发头不采信");
+  });
+
+  test("会话 Cookie 的 Path 跟宿主前缀、HTTPS 带 Secure；跨站非只读请求被拒", async () => {
+    assert.equal(loginCookie("t", "sso", "/dsp"), "sso=t; Path=/dsp; HttpOnly; SameSite=Lax");
+    assert.equal(loginCookie("t"), "dsp_session=t; Path=/; HttpOnly; SameSite=Lax");
+    assert.match(loginCookie("t", "sso", "", true), /; Secure/);
+    assert.match(logoutCookie("sso", "/dsp"), /Max-Age=0/);
+    assert.equal(denyCrossSite(request("/x", { method: "POST", headers: { origin: "https://evil.example.com", host: "good.example.com" } })), true, "Origin 与 Host 不一致拒绝");
+    assert.equal(denyCrossSite(request("/x", { method: "POST", headers: { origin: "https://good.example.com", host: "good.example.com" } })), false);
+    assert.equal(denyCrossSite(request("/x", { method: "GET", headers: { origin: "https://evil.example.com" } })), false, "只读请求不拦");
   });
 
   test("下载与交付地址带宿主前缀：API 的 download 输出、returns 跳转都带上", async () => {

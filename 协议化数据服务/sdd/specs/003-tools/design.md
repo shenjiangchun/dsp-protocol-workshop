@@ -87,3 +87,12 @@ interface Tool {
 ## 测试策略
 
 每个工具一个测试文件，全部用假端口：假查询端口按 SQL 文本里的表名返回固定表格，并能模拟截断、超时、拒绝；假沙箱直接 `eval` 一个受控函数；假出站端口返回固定响应。http、script、llm 的测试只验证契约：调用了哪个端口、带了什么、拒绝时是什么错误。
+
+
+## 对接契约修订（2026-12-28，决策 D142–D150）
+
+`tools/sql.ts` 的权限与截断两处收紧：
+
+- 权限：优先走 `DataPermissionPort.authorizeSql`（平台 SQL 重写，行级/维度条件在重写语句里）；**放行必须同时给出要执行的语句**（重写后的或原句），只回「允许」不给语句按适配器协议错误拒绝执行；数据源登记 `requiresSqlRewrite` 时适配器没实现 `authorizeSql` 一律拒绝，禁止回退表级 check。
+- 截断：`QueryResult.truncated` 给了信它；没给保留「多取一行」与上限取满的保守判断；上限按 步骤/平台/数据源 三者取小（`datasourceMaxRows`）。
+- 测试：`test/integration-contract.test.ts` 专项 22 项（重写、拒绝、fail-closed、回退、禁止回退、空语句、截断标记、9999/10000/10001 边界）。

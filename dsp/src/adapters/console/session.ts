@@ -3,7 +3,9 @@
  * 内网是平台单点登录（platform/intranet/auth.ts）；页面与接口只认端口，这里只剩发 Cookie 与把用户对上显示名。
  */
 import { SESSION_COOKIE } from "../../platform/ports.ts";
+import { isSecureRequest } from "../../platform/session.ts";
 import type { SessionUser } from "../../platform/session.ts";
+import type { GatewayRequest } from "../../gateway/types.ts";
 import type { ConsoleUser } from "./types.ts";
 
 export { SESSION_COOKIE };
@@ -14,13 +16,34 @@ export function consoleUserOf(users: ConsoleUser[], user: SessionUser): ConsoleU
   return { id: user.id, name: account?.name ?? user.name ?? user.id, title: account?.title ?? "", isAdmin: user.isAdmin, roles: [...user.roles] };
 }
 
-const cookie = (name: string, value: string, maxAge?: number): string =>
-  `${name}=${value}; Path=/; HttpOnly; SameSite=Lax${maxAge === undefined ? "" : `; Max-Age=${maxAge}`}`;
+/** 会话 Cookie：Path 跟宿主前缀走（默认 /），HTTPS（含可信反代声明的）带 Secure。 */
+const cookie = (name: string, value: string, maxAge: number | undefined, path: string, secure: boolean): string =>
+  `${name}=${value}; Path=${path}; HttpOnly; SameSite=Lax${secure ? "; Secure" : ""}${maxAge === undefined ? "" : `; Max-Age=${maxAge}`}`;
 
-export function loginCookie(token: string, name: string = SESSION_COOKIE): string {
-  return cookie(name, token);
+export function loginCookie(token: string, name: string = SESSION_COOKIE, basePath = "", secure = false): string {
+  return cookie(name, token, undefined, basePath === "" ? "/" : basePath, secure);
 }
 
-export function logoutCookie(name: string = SESSION_COOKIE): string {
-  return cookie(name, "", 0);
+export function logoutCookie(name: string = SESSION_COOKIE, basePath = "", secure = false): string {
+  return cookie(name, "", 0, basePath === "" ? "/" : basePath, secure);
+}
+
+/** 会话 Cookie 要不要带 Secure：直接 https 或可信反代声明 X-Forwarded-Proto=https。 */
+export function secureCookie(req: GatewayRequest, trustedProxies: readonly string[]): boolean {
+  return isSecureRequest(req, req.remoteAddress, trustedProxies);
+}
+
+/** 跨站请求防护：非 GET/HEAD 且带 Origin 的请求，Origin 的主机必须与 Host 一致，否则拒绝。 */
+export function denyCrossSite(req: GatewayRequest): boolean {
+  const method = req.method.trim().toUpperCase();
+  if (method === "GET" || method === "HEAD") return false;
+  const origin = req.headers.origin;
+  if (origin === undefined) return false;
+  let host = "";
+  try {
+    host = new URL(origin).host;
+  } catch {
+    return true;
+  }
+  return host !== (req.headers.host ?? "");
 }

@@ -58,8 +58,10 @@ export interface Platform {
   readonly sessionCookie: string;
   /** 反向代理给的前缀（宿主契约 DSP_BASE_PATH）；空串表示整路径透传，不用前缀。 */
   readonly basePath: string;
-  /** 在可信反向代理之后（宿主契约 DSP_TRUST_PROXY）：MCP 入口放开「Host 必须是回环」的检查。 */
+  /** 在可信反向代理之后（宿主契约 DSP_TRUST_PROXY）：MCP 入口放开「Host 必须是回环」的检查。兼容保留。 */
   readonly trustProxy: boolean;
+  /** 可信反向代理的来源清单（宿主契约 DSP_TRUSTED_PROXIES）：只对这些来源采信转发头、放开 MCP 回环检查。 */
+  readonly trustedProxies: readonly string[];
   /**
    * 工具端口里由对接层提供的：只读查询、数据权限、出站请求与白名单、大模型、文件解析、渲染、沙箱……没有的项不出现。
    * 装配层把它们与自己的工具端口合并，这里的同名项优先。

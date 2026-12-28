@@ -8,6 +8,7 @@
  *   GET /mcp    服务端到客户端的事件流；没有可推的内容，只保持连接、定期发注释行保活
  *   DELETE /mcp 无会话可终止，405
  */
+import { isTrustedProxy } from "../../platform/session.ts";
 import { VERSION } from "../../core/version.ts";
 import { toDspError } from "../../gateway/types.ts";
 import type { GatewayRequest, GatewayResponse } from "../../gateway/types.ts";
@@ -24,8 +25,10 @@ export const KEEP_ALIVE_MS = 15_000;
 export interface McpTransportOptions {
   /** GET 事件流两次保活之间的毫秒数；不大于 0 就不发保活。 */
   keepAliveMs?: number;
-  /** 在可信反向代理之后（宿主契约 DSP_TRUST_PROXY）：放开「Host 与 Origin 必须是回环」的检查。 */
+  /** 在可信反向代理之后（宿主契约 DSP_TRUST_PROXY）：放开「Host 与 Origin 必须是回环」的检查。兼容保留。 */
   trustProxy?: boolean;
+  /** 可信反向代理的来源清单（宿主契约 DSP_TRUSTED_PROXIES）：对端地址在清单里时同样放开。 */
+  trustedProxies?: readonly string[];
 }
 
 type RpcId = number | string | null;
@@ -80,9 +83,9 @@ function hostOfOrigin(origin: string): string {
 }
 
 /** 防 DNS 重绑定（规范要求）：Host 必须是本机回环，带了 Origin 时 Origin 也必须是，否则 403。没有 Host 同样拒绝。
- *  在可信反向代理之后（DSP_TRUST_PROXY=1）放开这个检查——反代已把 Host 换成公共域名，鉴权仍由入口完成。 */
-function forbidden(req: GatewayRequest, trustProxy = false): GatewayResponse | undefined {
-  if (trustProxy) return undefined;
+ *  在可信反向代理之后放开这个检查——对端在 DSP_TRUSTED_PROXIES 清单里（或 DSP_TRUST_PROXY=1），反代已把 Host 换成公共域名，鉴权仍由入口完成。 */
+function forbidden(req: GatewayRequest, trustProxy = false, trustedProxies: readonly string[] = []): GatewayResponse | undefined {
+  if (trustProxy || isTrustedProxy(req.remoteAddress, trustedProxies)) return undefined;
   const origin = req.headers.origin;
   const badHost = !LOOPBACK.test(req.headers.host ?? "");
   const badOrigin = origin !== undefined && !LOOPBACK.test(hostOfOrigin(origin));
@@ -187,7 +190,7 @@ async function openStream(runtime: Runtime, req: GatewayRequest, options: McpTra
  * 传输层的错误（400/401/403/405）一律是 JSON-RPC 错误对象，不进 SSE。
  */
 export async function handleMcp(runtime: Runtime, req: GatewayRequest, options: McpTransportOptions = {}): Promise<GatewayOutput> {
-  const denied = forbidden(req, options.trustProxy);
+  const denied = forbidden(req, options.trustProxy, options.trustedProxies ?? []);
   if (denied !== undefined) return denied;
   const outdated = unsupportedVersion(req);
   if (outdated !== undefined) return outdated;

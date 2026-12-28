@@ -268,8 +268,8 @@ export function createConsoleToolPorts(now: () => Date = (): Date => new Date(),
     query: { async query(req) { const result = sql.query(req.sql, req.datasource, req.options.maxRows); return { ...result, truncated: false }; } },
     permission: {
       async check(req) { return req.tables.map(({ table }) => ({ table, allowed: true })); },
-      // 演示权限放行全部、不做行级重写：返回 allowed 且不重写，走的是与内网相同的 authorizeSql 入口。
-      async authorizeSql(req) { return { allowed: true }; },
+      // 演示权限放行全部、不做行级重写：原句回传，走的是与内网相同的 authorizeSql 入口。
+      async authorizeSql(req) { return { allowed: true, sql: req.sql }; },
     },
     ...(files === undefined ? {} : { files }),
   };

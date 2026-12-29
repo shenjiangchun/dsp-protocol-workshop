@@ -241,7 +241,8 @@ export async function launch(options = {}) {
       for (let i = 0; i < limit; i += 1) {
         await sleep(1000);
         const now = await this.log();
-        if (now === last && now.length > 200 && !/正在写|正在思考|正在运行/.test(now)) stable += 1; else stable = 0;
+        // 「正在…」的任意阶段文案（思考/编译/试运行/核对）都说明还没干完，继续等
+        if (now === last && now.length > 200 && !/正在/.test(now)) stable += 1; else stable = 0;
         last = now;
         if (stable >= 2) break;
       }

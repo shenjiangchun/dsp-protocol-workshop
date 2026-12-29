@@ -44,6 +44,15 @@ export interface HistoryEntry {
   text: string;
 }
 
+/** 一轮建服务的对话记录（决策 D156：页面可回看的会话历史）。 */
+export interface ConversationTurn {
+  at: string;
+  message: string;
+  reply: string;
+  xml?: string;
+  serviceId?: string;
+}
+
 export interface AgentInfo {
   kind: "offline" | "model";
   /** 页面上的标签。 */

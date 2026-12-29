@@ -8,9 +8,10 @@ import type { Runtime } from "../runtime.ts";
 import type { Template } from "./agent/templates.ts";
 import type { CronScheduler } from "../cron-scheduler.ts";
 import type { AgentCatalog, Platform, SessionPort } from "../../platform/index.ts";
+import type { ProgressEvent } from "./agent/model/generate.ts";
 import type { Dialogue } from "./dialogue.ts";
 import type { KeelPort } from "./dialogue-keel.ts";
-import type { AgentInfo, ConverseView, ConsoleUser, Draft, Mods } from "./types.ts";
+import type { AgentInfo, ConversationTurn, ConverseView, ConsoleUser, Draft, Mods } from "./types.ts";
 
 /**
  * 对话智能体：一句话 → 一版协议草稿 + 编译诊断。页面与接口只认这个形状。
@@ -18,7 +19,8 @@ import type { AgentInfo, ConverseView, ConsoleUser, Draft, Mods } from "./types.
  */
 export interface ConsoleAgent {
   readonly info: AgentInfo;
-  converse(state: ConsoleState, message: string, draft: Draft): Promise<ConverseView>;
+  /** 对话。onProgress 给生成过程的进度（模型正文增量、阶段、每轮的协议），页面流式展示用（决策 D155）。 */
+  converse(state: ConsoleState, message: string, draft: Draft, onProgress?: (event: ProgressEvent) => void): Promise<ConverseView>;
 }
 
 export interface ConsoleState {
@@ -31,6 +33,8 @@ export interface ConsoleState {
   now: () => Date;
   /** 对话智能体：没配模型时是离线规则版，配了是模型版。 */
   agent: ConsoleAgent;
+  /** 建服务的会话记录（决策 D156）：每轮对话存一条，页面可回看；内存保存，进程重启后清空（接库后进账本的接口位）。 */
+  conversations: ConversationTurn[];
   /** 可以登录的账号（页面登录框的清单；内网上没有，从单点登录进来）。 */
   users: ConsoleUser[];
   /** 控制台会话：登录、当前用户、登出。演示账号与平台单点登录是同一种东西的两个实现（platform/local 与 platform/intranet）。 */

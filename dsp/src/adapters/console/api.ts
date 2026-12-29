@@ -7,7 +7,7 @@
 import { DspError } from "../../core/errors.ts";
 import type { Principal } from "../../core/types.ts";
 import { HEADERS, JSON_MEDIA, errorResponse, toDspError } from "../../gateway/types.ts";
-import type { GatewayRequest, GatewayResponse } from "../../gateway/types.ts";
+import type { GatewayRequest, GatewayResponse, StreamResponse } from "../../gateway/types.ts";
 import type { Actor } from "../../registry/types.ts";
 import type { Draft, HistoryEntry, McpCallView, Mods } from "./types.ts";
 import type { ActionView, ConsoleUser, TryCallView } from "./types.ts";
@@ -65,7 +65,7 @@ function principalOf(req: GatewayRequest, user: ConsoleUser, cookieName: string)
 
 /** 要原样写出的响应（带 Set-Cookie 或错误状态码）包在这里，与数据对象区分开。 */
 interface Raw {
-  raw: GatewayResponse;
+  raw: GatewayResponse | StreamResponse;
 }
 
 /** 注册表操作的错误原样透出（错误码、提示都在），其余异常按内部错误。 */
@@ -246,8 +246,10 @@ async function agentConverse(ctx: Ctx): Promise<unknown> {
   if (str(raw?.template) !== undefined) draft.template = str(raw?.template) as Draft["template"];
   if (str(raw?.serviceId) !== undefined) draft.serviceId = str(raw?.serviceId);
   // 模型版智能体用的两样：当前这版协议、最近几轮对话
-  if (str(raw?.xml) !== undefined) draft.xml = str(raw?.xml);
+  if (str(raw?.xml) !== undefined) draft.xml = str(raw?.xml) as Draft["xml"];
   if (Array.isArray(raw?.history)) draft.history = raw.history.filter(isHistoryEntry).map((entry) => ({ role: entry.role, text: entry.text }));
+  // 页面要流式进度（Accept: text/event-stream）：一路推 stage/text/artifact 事件，最后推 result（决策 D155）
+  if ((ctx.req.headers.accept ?? "").includes("text/event-stream")) return { raw: streamConverse(ctx, message, draft) };
   // 经对话的执行方式（直接或内核账本）：请求号由页面给，重发时拿回同一个结果
   const outcome = await ctx.state.dialogue.converse({
     sessionId: `console:${ctx.user.id}`,
@@ -258,7 +260,69 @@ async function agentConverse(ctx: Ctx): Promise<unknown> {
     run: () => ctx.state.agent.converse(ctx.state, message, draft),
   });
   const { value, ...dialogue } = outcome;
+  recordTurn(ctx.state, message, value);
   return typeof value === "object" && value !== null ? { ...value, dialogue } : { value, dialogue };
+}
+
+/** 建服务的会话记录（决策 D156）：一轮存一条，内存保存；空消息（摆出当前版本）与出错的不记。 */
+function recordTurn(state: ConsoleState, message: string, value: unknown): void {
+  if (message.trim() === "" || typeof value !== "object" || value === null) return;
+  const view = value as { reply?: unknown; xml?: unknown; draft?: { serviceId?: unknown } };
+  const turn = {
+    at: state.now().toISOString(),
+    message: message.trim(),
+    reply: typeof view.reply === "string" ? view.reply.slice(0, 2000) : "",
+    ...(typeof view.xml === "string" ? { xml: view.xml } : {}),
+    ...(typeof view.draft?.serviceId === "string" ? { serviceId: view.draft.serviceId } : {}),
+  };
+  state.conversations.push(turn);
+  if (state.conversations.length > 100) state.conversations.splice(0, state.conversations.length - 100);
+}
+
+/** 会话记录：新到旧，可按服务筛选；只在内存里，进程重启后清空。 */
+async function agentHistory(ctx: Ctx): Promise<unknown> {
+  const serviceId = qstr(ctx.query, "serviceId");
+  const turns = [...ctx.state.conversations]
+    .reverse()
+    .filter((turn) => serviceId === undefined || turn.serviceId === serviceId)
+    .slice(0, 50);
+  return { turns };
+}
+
+/**
+ * 流式对话（SSE）：事件 stage（阶段）、text（模型正文增量）、artifact（每轮的协议）、result（最终视图）、error。
+ * 探索语义与写协议共用这一条：没开始写协议时只会看到 thinking 阶段与模型正文。
+ */
+function streamConverse(ctx: Ctx, message: string, draft: Draft): StreamResponse {
+  return {
+    status: 200,
+    headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-store" },
+    body: (out) => {
+      const send = (event: string, data: unknown): void => {
+        out.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+      };
+      void (async () => {
+        try {
+          const outcome = await ctx.state.dialogue.converse({
+            sessionId: `console:${ctx.user.id}`,
+            subject: { subjectId: ctx.user.id, roles: ctx.user.roles },
+            message,
+            requestId: str(ctx.body.requestId),
+            signal: ctx.req.signal,
+            run: () => ctx.state.agent.converse(ctx.state, message, draft, (progress) => send(progress.kind, progress)),
+          });
+          const { value, ...dialogue } = outcome;
+          recordTurn(ctx.state, message, value);
+          send("result", typeof value === "object" && value !== null ? { ...value, dialogue } : { value, dialogue });
+        } catch (err) {
+          const issue = toDspError(err);
+          send("error", { code: issue.code, message: issue.message, ...(issue.hint === undefined ? {} : { hint: issue.hint }) });
+        } finally {
+          out.end();
+        }
+      })();
+    },
+  };
 }
 
 async function agentCancel(ctx: Ctx): Promise<unknown> {
@@ -364,6 +428,7 @@ const ROUTES: readonly Route[] = [
   { method: "POST", pattern: "/preview", run: preview },
   { method: "POST", pattern: "/debug", run: debug },
   { method: "POST", pattern: "/agent/converse", run: agentConverse },
+  { method: "GET", pattern: "/agent/history", run: agentHistory },
   { method: "POST", pattern: "/agent/cancel", run: agentCancel },
   { method: "POST", pattern: "/agent/finish", run: agentFinish },
   { method: "GET", pattern: "/calls", run: calls },
@@ -394,7 +459,7 @@ function matchRoute(method: string, path: string): { route: Route; params: Recor
 }
 
 /** 处理 /console/api 下的请求；不认识的路径返回 404。 */
-export async function handleApi(state: ConsoleState, req: GatewayRequest): Promise<GatewayResponse> {
+export async function handleApi(state: ConsoleState, req: GatewayRequest): Promise<GatewayResponse | StreamResponse> {
   const path = req.path.replace(/^\/console\/api\/?/, "").replace(/\/$/, "");
   const found = matchRoute(req.method.toUpperCase(), path);
   if (found === undefined) return notFound(`没有这个接口：${req.method} /console/api/${path}`);

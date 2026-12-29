@@ -4,7 +4,7 @@
  * 对话智能体有两种，页面不区分：没配模型时是离线规则版（只认四个演示模板与固定说法）；配了模型网关是模型版。
  * 对话返回的都是一段真正的协议 XML，经真正的编译器编译；调试与完成走的是与详情页相同的接口。
  */
-import type { AgentInfo, Change, ConverseView, DebugView, Draft, PreviewView } from "../../../src/adapters/console/types.ts";
+import type { AgentInfo, Change, ConversationTurn, ConverseView, DebugView, Draft, PreviewView } from "../../../src/adapters/console/types.ts";
 import { api, describeError } from "../api.ts";
 import { debugPanel } from "../debug.ts";
 import { similarNotice, similarSlot } from "../similar.ts";
@@ -21,7 +21,17 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
   const serviceId = params.get("service");
   const agent: AgentInfo = state.session?.agent ?? OFFLINE;
   const modelAgent = agent.kind === "model";
-  const waiting = modelAgent ? "模型正在写协议，编译器把关…" : "正在生成协议并编译…";
+  // 状态行跟着实际阶段走：一开始只是「思考中」，收到阶段事件再换（决策 D155）
+  const waiting = modelAgent ? "正在思考…" : "正在生成协议并编译…";
+  const STAGE_TEXT: Record<string, string> = {
+    thinking: "模型正在思考…",
+    compiling: "编译器正在检查…",
+    testing: "正在用默认入参试运行…",
+    inspecting: "正在核对结果…",
+  };
+
+  // 会话记录（决策 D156）：这一进程里建服务的每轮对话
+  const historyBox = h("div", { class: "history-list" });
 
   // 左栏：三步
   const steps = h("ol", { class: "steps" },
@@ -37,7 +47,9 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     h("div", { class: "note-line" }, icon("info"), h("span", null,
       modelAgent
         ? "现在它读的表与列来自演示数据；接上平台之后，换成语义管理平台里的术语、指标、表与字段定义，对话与页面不变。"
-        : "接得上模型之后，模型读的是语义管理平台里的术语、指标、表与字段定义，在这里由模板代替。"))));
+        : "接得上模型之后，模型读的是语义管理平台里的术语、指标、表与字段定义，在这里由模板代替。"))),
+    // 会话记录（决策 D156）：这一进程里建服务的每轮对话，点一条把当时的协议载入调试区接着改
+    h("div", { class: "panel stack" }, h("div", { class: "panel-head" }, h("h2", null, "会话记录")), h("div", { class: "panel-body stack" }, historyBox)));
 
   // 中栏：对话
   const chat = h("div", { class: "chat", role: "log", "aria-label": "对话" });
@@ -93,6 +105,7 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
       h("div", { class: "lead" }, h("h1", null, serviceId === null ? "新建服务" : "生成新版本"),
         h("p", null, serviceId === null ? "用一句话描述需求，智能体生成协议草稿；调试满意后完成。没有手工表单。" : "在当前版本的基础上改：说改哪里，智能体修改协议草稿；调试满意后保存为新版本。"))),
     h("div", { class: "create-layout" }, aside, chatPanel, right));
+  void refreshHistory();
 
   // ── 状态 ──
   let draft: Draft = { mods: {} };
@@ -196,21 +209,109 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     else if (result !== undefined) markSteps(1, 2);
   }
 
+  /** 等待中的气泡：状态行随阶段更新，思考过程默认折叠，模型正文与每轮的协议按进度填进去（决策 D155）。 */
+  function thinkingBubble(initial: string): { root: HTMLElement; setStatus: (text: string) => void; log: (line: string) => void; logText: (text: string) => void; logArtifact: (round: number, xml?: string) => void } {
+    const status = h("span", null, initial);
+    const spinnerBox = spinner("");
+    spinnerBox.appendChild(status);
+    const logBox = h("div", { class: "thinking-log" });
+    let textPre: HTMLElement | undefined;
+    let textBuf = "";
+    const flushText = (): void => {
+      if (textBuf.trim() === "") return;
+      if (textPre === undefined) {
+        logBox.appendChild(h("div", { class: "thinking-line muted" }, "模型输出："));
+        textPre = h("pre", { class: "thinking-text" });
+        logBox.appendChild(textPre);
+      }
+      textPre.textContent = textBuf;
+    };
+    return {
+      root: h("div", { class: "msg msg-agent" },
+        h("div", { class: "msg-avatar", "aria-hidden": "true" }, icon("bolt")),
+        h("div", { class: "msg-body stack" }, spinnerBox,
+          h("details", { class: "thinking-details" }, h("summary", null, "思考过程"), logBox))),
+      setStatus(text) {
+        status.textContent = text;
+      },
+      log(line) {
+        logBox.appendChild(h("div", { class: "thinking-line" }, line));
+      },
+      logText(text) {
+        textBuf += text;
+        flushText();
+      },
+      logArtifact(round, xml) {
+        flushText();
+        textPre = undefined;
+        textBuf = "";
+        if (xml === undefined) {
+          logBox.appendChild(h("div", { class: "thinking-line" }, `第 ${round} 轮：模型没有给出协议`));
+          return;
+        }
+        logBox.appendChild(h("details", { class: "thinking-details" }, h("summary", null, `第 ${round} 轮协议`), h("pre", { class: "thinking-text" }, xml)));
+      },
+    };
+  }
+
+  /** 会话记录：新到旧；点一条把当时的协议载入调试区接着改。 */
+  async function refreshHistory(): Promise<void> {
+    try {
+      const { turns } = await api.history(serviceId ?? undefined);
+      historyBox.replaceChildren(...(turns.length === 0
+        ? [h("div", { class: "small muted" }, "还没有对话记录")]
+        : turns.slice(0, 15).map((turn) => h("button", { class: "history-item", onClick: () => void restore(turn) },
+            h("span", { class: "small muted" }, `${turn.at.slice(5, 16)}${turn.serviceId === undefined ? "" : ` · ${turn.serviceId}`}`),
+            h("span", null, turn.message.slice(0, 26))))));
+    } catch {
+      historyBox.replaceChildren(h("div", { class: "small muted" }, "会话记录取不到"));
+    }
+  }
+
+  async function restore(turn: ConversationTurn): Promise<void> {
+    if (turn.xml === undefined) {
+      toast("这一轮没有生成协议，回看不改调试区", "warn");
+      return;
+    }
+    draft = { mods: {}, xml: turn.xml, ...(turn.serviceId === undefined ? {} : { serviceId: turn.serviceId }) };
+    xml = turn.xml;
+    preview = await api.preview(turn.xml);
+    lastOk = undefined;
+    lastView = undefined;
+    renderDraft();
+    updateFinish();
+    markSteps(1, 2);
+    pushMessage("agent", [bubble(`已载入当时的会话（${turn.at.slice(5, 16)}）：${turn.message}`)]);
+    chat.scrollTop = chat.scrollHeight;
+  }
+
   async function send(text: string): Promise<void> {
     const message = text.trim();
     if (message === "") return;
     input.value = "";
     sendButton.disabled = true;
     pushMessage("user", [bubble(message)]);
-    const thinking = h("div", { class: "msg msg-agent" }, h("div", { class: "msg-avatar", "aria-hidden": "true" }, icon("bolt")), h("div", { class: "msg-body" }, spinner(waiting)));
-    chat.appendChild(thinking);
+    const thinking = thinkingBubble(waiting);
+    chat.appendChild(thinking.root);
     chat.scrollTop = chat.scrollHeight;
     try {
-      const view = await api.converse(message, draft);
-      thinking.remove();
+      const view = await api.converseStream(message, draft, {
+        onStage(stage, round) {
+          const label = `${STAGE_TEXT[stage] ?? waiting}${round > 1 ? `（第 ${round} 轮）` : ""}`;
+          thinking.setStatus(label);
+          thinking.log(label);
+        },
+        onText(part) {
+          thinking.logText(part);
+        },
+        onArtifact(round, xml) {
+          thinking.logArtifact(round, xml);
+        },
+      });
+      thinking.root.remove();
       apply(view);
     } catch (err) {
-      thinking.remove();
+      thinking.root.remove();
       const described = describeError(err);
       pushMessage("agent", [errorCard({ code: described.code, message: described.title, hint: described.hint })]);
     } finally {
@@ -243,6 +344,7 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     }
     pushMessage("agent", body);
     renderSuggestions(view.suggestions);
+    void refreshHistory();
   }
 
   async function finish(): Promise<void> {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { after, before, describe, it } from "node:test";
 import { startConsole } from "../src/adapters/console/index.ts";
 import type { ConsoleHandle } from "../src/adapters/console/index.ts";
+import type { ConsoleAgent } from "../src/adapters/console/state.ts";
 
 interface Reply {
   status: number;
@@ -406,5 +407,47 @@ describe("控制台：页面接口、MCP 入口与静态页面", () => {
     assert.equal(batch.status, 400);
     const notified = await call("POST", "/mcp", { cookie: "bob-token", body: { jsonrpc: "2.0", method: "notifications/initialized" } });
     assert.equal(notified.status, 202);
+  });
+
+  it("对话流式（SSE）：探索语义的话按序看到阶段、正文与每轮产物，最后是 result（决策 D155）", async () => {
+    const fakeAgent: ConsoleAgent = {
+      info: { kind: "model", label: "假模型", description: "只用于流式测试", style: "query", model: "fake" },
+      converse: async (_state, _message, _draft, onProgress) => {
+        onProgress?.({ kind: "stage", stage: "thinking", round: 1 });
+        onProgress?.({ kind: "text", text: "先看看环境里有哪些表" });
+        onProgress?.({ kind: "artifact", round: 1 });
+        return { reply: "环境里可用的表和字段我列在下面。", draft: { mods: {} }, understood: [], missed: [], suggestions: [] };
+      },
+    };
+    const handle = await startConsole({ port: 0, history: false, agent: fakeAgent });
+    try {
+      const response = await fetch(`${handle.url}/console/api/agent/converse`, {
+        method: "POST",
+        headers: { cookie: "dsp_session=alice-token", "content-type": "application/json", accept: "text/event-stream" },
+        body: JSON.stringify({ message: "现在哪些数据能用？", draft: { mods: {} } }),
+      });
+      assert.equal(response.status, 200);
+      assert.match(response.headers.get("content-type") ?? "", /text\/event-stream/);
+      const text = await response.text();
+      const at = (marker: string): number => {
+        const index = text.indexOf(marker);
+        assert.ok(index >= 0, `应有 ${marker}`);
+        return index;
+      };
+      assert.ok(at("event: stage") < at("event: text"), "先阶段后正文");
+      assert.match(text, /data: \{"kind":"stage","stage":"thinking","round":1\}/);
+      assert.match(text, /event: text[\s\S]*先看看环境里有哪些表/);
+      assert.match(text, /event: artifact/);
+      const resultAt = at("event: result");
+      assert.match(text.slice(resultAt), /环境里可用的表和字段/);
+      assert.ok(text.indexOf("event: error") < 0, "没有错误事件");
+      // 会话记录（决策 D156）：流式对话也记进历史，能按服务筛出来
+      const historyResponse = await fetch(`${handle.url}/console/api/agent/history`, { headers: { cookie: "dsp_session=alice-token" } });
+      const history = (await historyResponse.json()) as { turns: Array<{ message: string; reply: string }> };
+      assert.ok(history.turns.some((turn) => turn.message === "现在哪些数据能用？"), "这一轮进了会话记录");
+      assert.match(history.turns[0]?.reply ?? "", /环境里可用的表和字段/);
+    } finally {
+      await handle.close();
+    }
   });
 });

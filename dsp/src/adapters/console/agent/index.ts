@@ -11,6 +11,7 @@ import type { ProtocolDoc } from "../../../protocol/model.ts";
 import { latestOf } from "../services.ts";
 import { similarServices } from "../similar.ts";
 import type { ConsoleState } from "../state.ts";
+import type { ProgressEvent } from "./model/generate.ts";
 import type { ConverseView, Draft, FinishView, Mods, PreviewView, TemplateId } from "../types.ts";
 import type { ConsoleAgent } from "../state.ts";
 import { issueView, loadXml, previewOf } from "../views.ts";
@@ -109,8 +110,8 @@ export function staleTests(previous: string | undefined, xml: string): StaleTest
   return out;
 }
 
-/** 一轮对话：听懂的说法改槽位，渲染协议并编译，给出改动对比。 */
-export async function converse(state: ConsoleState, message: string, draft: Draft): Promise<ConverseView> {
+/** 一轮对话：听懂的说法改槽位，渲染协议并编译，给出改动对比。离线规则版没有模型，进度事件用不上（参数保留，签名与模型版一致）。 */
+export async function converse(state: ConsoleState, message: string, draft: Draft, _onProgress?: (event: ProgressEvent) => void): Promise<ConverseView> {
   const text = message.trim();
   const services = (await state.runtime.registry.listServices()).map((service) => ({ id: service.id, name: service.name }));
   const first = draft.template === undefined && draft.serviceId === undefined;

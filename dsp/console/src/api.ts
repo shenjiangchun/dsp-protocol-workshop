@@ -2,7 +2,7 @@
  * 页面调用控制台接口的封装。路径都相对于 /console/api/；401 时跳到登录页。
  */
 import type {
-  ActionView, AuditRow, CallPage, ConverseView, DebugView, DatasourceView, Draft, ErrorBody, FinishView, McpCallView, MonitorView,
+  ActionView, AuditRow, CallPage, ConversationTurn, ConverseView, DebugView, DatasourceView, Draft, ErrorBody, FinishView, McpCallView, MonitorView,
   PreviewView, ServiceDetail, ServiceListItem, SessionView, SimilarView, TryCallView,
 } from "../../src/adapters/console/types.ts";
 
@@ -67,6 +67,73 @@ export const api = {
   debug: (xml: string, inputs: Record<string, unknown>): Promise<DebugView> => request("POST", "debug", undefined, { xml, inputs }),
   preview: (xml: string): Promise<PreviewView> => request("POST", "preview", undefined, { xml }),
   converse: (message: string, draft: Draft): Promise<ConverseView> => request("POST", "agent/converse", undefined, { message, draft }),
+  /** 建服务的会话记录（决策 D156）：新到旧；可按服务筛选。 */
+  history: (serviceId?: string): Promise<{ turns: ConversationTurn[] }> => request("GET", "agent/history", { serviceId }),
+  /**
+   * 流式对话（SSE）：生成过程中持续回调 handlers，最后以最终视图 resolve。
+   * 事件：stage { stage, round }、text { text }、artifact { round, xml }、result { …ConverseView }、error { code, message, hint }。
+   */
+  converseStream: async (
+    message: string,
+    draft: Draft,
+    handlers: { onStage?: (stage: string, round: number) => void; onText?: (text: string) => void; onArtifact?: (round: number, xml?: string) => void },
+  ): Promise<ConverseView> => {
+    const response = await fetch("/console/api/agent/converse", {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
+      body: JSON.stringify({ message, draft }),
+    });
+    if (!response.ok || !response.body) {
+      let parsed: unknown = null;
+      try {
+        parsed = await response.json();
+      } catch {
+        parsed = null;
+      }
+      const error = (parsed as ErrorBody | null)?.error;
+      throw new ApiError(response.status, error?.code ?? "INTERNAL", error?.message ?? `请求失败（HTTP ${response.status}）`, error?.hint);
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    let result: ConverseView | undefined;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let at: number;
+      while ((at = buffer.indexOf("\n\n")) >= 0) {
+        const frame = buffer.slice(0, at);
+        buffer = buffer.slice(at + 2);
+        const event = /(?:^|\n)event: ([^\n]*)/.exec(frame)?.[1];
+        const data = /(?:^|\n)data: ([^\n]*)/.exec(frame)?.[1];
+        if (data === undefined) continue;
+        let payload: unknown = null;
+        try {
+          payload = JSON.parse(data);
+        } catch {
+          continue;
+        }
+        if (event === "stage" && handlers.onStage !== undefined) {
+          const stage = payload as { stage: string; round: number };
+          handlers.onStage(stage.stage, stage.round);
+        } else if (event === "text" && handlers.onText !== undefined) {
+          handlers.onText(String((payload as { text: string }).text));
+        } else if (event === "artifact" && handlers.onArtifact !== undefined) {
+          const artifact = payload as { round: number; xml?: string };
+          handlers.onArtifact(artifact.round, artifact.xml);
+        } else if (event === "result") {
+          result = payload as ConverseView;
+        } else if (event === "error") {
+          const error = payload as { code: string; message: string; hint?: string };
+          throw new ApiError(200, error.code ?? "INTERNAL", error.message ?? "对话失败", error.hint);
+        }
+      }
+    }
+    if (result === undefined) throw new ApiError(200, "INTERNAL", "对话流提前结束，没有拿到结果", "重试一次");
+    return result;
+  },
   finish: (xml: string, fixed?: unknown, note?: string, draft?: Draft): Promise<FinishView> => request("POST", "agent/finish", undefined, { xml, fixed, note, draft }),
   /** 和这段协议相似的已有服务（重复识别）。协议放请求体：查询串装不下几 KB 的协议。 */
   similar: (xml: string): Promise<{ similar: SimilarView[] }> => request("POST", "services/similar", undefined, { xml }),

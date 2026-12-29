@@ -48,6 +48,7 @@ function sampleLine(table: DemoTable, row: Row): string {
 /** 数据源、表、列与样例：环境信息的主体。 */
 export function catalogText(now: Date, env?: CheckEnv): string {
   const lines = ["## 环境信息", "", "### 数据源与表"];
+  lines.push("数据源标识（datasource 属性）只能用下面清单里的 id，不能用别的词（例如 gaussdb、mysql 这类词不是数据源标识）。");
   for (const ds of CONSOLE_DATASOURCES) {
     lines.push(`- 数据源 ${ds.id}（${ds.name}，方言 ${ds.dialect}，默认密级：${RISK_NAME[ds.defaultRisk]}）：${ds.description}`);
     for (const table of ds.tables) {

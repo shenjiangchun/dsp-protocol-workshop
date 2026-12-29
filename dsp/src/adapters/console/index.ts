@@ -186,6 +186,7 @@ export async function createConsoleState(options: ConsoleOptions = {}): Promise<
     trustProxy: platform.trustProxy,
     trustedProxies: platform.trustedProxies,
     templates: new Map(),
+    conversations: [],
     seedMods: new Map(),
     notes: new Map(),
     sandboxVerified: sandboxOk,

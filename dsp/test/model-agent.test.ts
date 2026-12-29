@@ -211,6 +211,31 @@ describe("模型版智能体：一轮对话", () => {
     assert.deepEqual(missingExposure("各大区销售汇总", loadXml(base).doc), []);
   });
 
+  it("对话进度流：阶段、模型正文增量与每轮的协议都往外报（决策 D155）", async () => {
+    const state = await createConsoleState({ history: false, now: FIXED_NOW });
+    const xml = QUERY_REGION_SUMMARY.replace('id="sales.region.summary"', 'id="sales.region.performance"');
+    const client = fakeClient([reply("我来做。", xml)]);
+    const original = client.complete.bind(client);
+    client.complete = async (req) => {
+      req.onText?.("我来");
+      req.onText?.("做。");
+      return original(req);
+    };
+    const agent = createModelAgent({ client, model: "fake", style: "query" });
+    const events: string[] = [];
+    const view = await agent.converse(state, "各大区近 12 个月的销售汇总", { mods: {} }, (event) => {
+      events.push(event.kind === "stage" ? `stage:${event.stage}:${event.round}` : event.kind === "text" ? `text:${event.text}` : `artifact:${event.round}:${event.xml === undefined ? "none" : "xml"}`);
+    });
+    assert.ok(view.xml !== undefined);
+    assert.ok(events.some((event) => event.startsWith("stage:thinking:")), `有思考阶段：${events.join(" | ")}`);
+    assert.ok(events.some((event) => event.startsWith("text:")), "模型正文增量也报");
+    assert.ok(events.includes("artifact:1:xml"), "第一轮的协议报出来");
+    assert.ok(events.some((event) => event.startsWith("stage:compiling:")), "编译阶段报出来");
+    assert.ok(events.some((event) => event.startsWith("stage:testing:")), "试运行阶段报出来");
+    assert.ok(events.some((event) => event.startsWith("stage:inspecting:")), "核对阶段报出来");
+    assert.ok(events.findIndex((event) => event.startsWith("stage:thinking")) < events.findIndex((event) => event.startsWith("stage:compiling")), "顺序：先思考再编译");
+  });
+
   it("说“去掉 MCP”是在说不要它：不算要了，不能反过来提醒模型把它加上；真要了的才算", () => {
     const base = QUERY_CUSTOMER_RANK.replace('id="customer.sales.rank"', 'id="customer.top.sales"');
     const withMcp = loadXml(base).doc;

@@ -17,8 +17,14 @@ export interface Turn {
   content: string;
 }
 
-/** 调一次模型。由调用方绑定系统提示词、token 上限与超时；测试里换成假的。 */
-export type Completer = (messages: Turn[]) => Promise<CompleteResult>;
+/** 调一次模型。由调用方绑定系统提示词、token 上限与超时；测试里换成假的。onText 在收到正文增量时回调（流式可见）。 */
+export type Completer = (messages: Turn[], onText?: (delta: string) => void) => Promise<CompleteResult>;
+
+/** 生成过程的进度：页面流式可见（决策 D155）。 */
+export type ProgressEvent =
+  | { kind: "stage"; stage: "thinking" | "compiling" | "testing" | "inspecting"; round: number }
+  | { kind: "text"; text: string }
+  | { kind: "artifact"; round: number; xml?: string };
 
 export interface RoundRecord {
   /** 第几轮，从 1 起。 */
@@ -54,6 +60,8 @@ export interface GenerateOptions {
   /** 最多让它改几轮；默认 3。 */
   maxRepairs?: number;
   signal?: AbortSignal;
+  /** 生成过程的进度回调：模型正文增量、阶段、每轮的协议。给页面流式展示用。 */
+  onProgress?: (event: ProgressEvent) => void;
 }
 
 export interface GenerateResult {
@@ -135,16 +143,19 @@ const record = (round: number, result: CompleteResult, parsed: ParsedReply, comp
 
 export async function generate(options: GenerateOptions): Promise<GenerateResult> {
   const maxRepairs = options.maxRepairs ?? 3;
+  const progress = options.onProgress;
   const messages: Turn[] = [{ role: "user", content: options.request }];
   const rounds: RoundRecord[] = [];
   let reminded = false;
   let reasked = false;
   for (let round = 1; ; round++) {
-    const result = await options.complete(messages);
+    progress?.({ kind: "stage", stage: "thinking", round });
+    const result = await options.complete(messages, (delta) => progress?.({ kind: "text", text: delta }));
     const parsed = parseReply(result.text);
     if (parsed.xml === undefined) {
       const current = record(round, result, parsed, { errors: NONE, warnings: NONE });
       rounds.push(current);
+      progress?.({ kind: "artifact", round });
       const truncated = result.stopReason === "max_tokens";
       // 没给协议也没给 json，或者输出被截断：多半是话说了一半，追问一次再判它是不是做不了
       if ((parsed.meta === undefined || truncated) && !reasked && round <= maxRepairs) {
@@ -154,13 +165,20 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
       }
       return { rounds, final: current, ok: false, declined: true, reminded };
     }
+    progress?.({ kind: "artifact", round, xml: parsed.xml });
+    progress?.({ kind: "stage", stage: "compiling", round });
     const compiled = await options.compile(parsed.xml);
     const current = record(round, result, parsed, compiled);
     rounds.push(current);
     const truncated = result.stopReason === "max_tokens";
-    if (current.errors.length === 0 && !truncated && options.run !== undefined) current.runErrors = await options.run(parsed.xml);
+    if (current.errors.length === 0 && !truncated && options.run !== undefined) {
+      progress?.({ kind: "stage", stage: "testing", round });
+      current.runErrors = await options.run(parsed.xml);
+    }
     if (current.errors.length === 0 && current.runErrors.length === 0 && !truncated) {
-      const notes = options.inspect !== undefined && !reminded && round <= maxRepairs ? await options.inspect(parsed.xml) : NO_NOTES;
+      const notes = options.inspect !== undefined && !reminded && round <= maxRepairs
+        ? await (progress?.({ kind: "stage", stage: "inspecting", round }), options.inspect(parsed.xml))
+        : NO_NOTES;
       if (notes.length === 0) return { rounds, final: current, ok: true, declined: false, reminded };
       reminded = true;
       current.notes = notes;

@@ -244,14 +244,19 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     else if (result !== undefined) markSteps(1, 2);
   }
 
-  /** 会话记录：新到旧；点一条把当时的协议载入调试区接着改。 */
+  /** 会话记录：新到旧；点一条回放这一轮的对话，有协议的还把协议载入调试区接着改。 */
+  const timeText = (iso: string): string => {
+    const at = new Date(iso);
+    const pad = (n: number): string => String(n).padStart(2, "0");
+    return `${pad(at.getMonth() + 1)}-${pad(at.getDate())} ${pad(at.getHours())}:${pad(at.getMinutes())}`;
+  };
   async function refreshHistory(): Promise<void> {
     try {
       const { turns } = await api.history(serviceId ?? undefined);
       historyBox.replaceChildren(...(turns.length === 0
         ? [h("div", { class: "small muted" }, "还没有对话记录")]
         : turns.slice(0, 15).map((turn) => h("button", { class: "history-item", onClick: () => void restore(turn) },
-            h("span", { class: "small muted" }, `${turn.at.slice(5, 16)}${turn.serviceId === undefined ? "" : ` · ${turn.serviceId}`}`),
+            h("span", { class: "small muted" }, `${timeText(turn.at)}${turn.serviceId === undefined ? "" : ` · ${turn.serviceId}`}`),
             h("span", null, turn.message.slice(0, 26))))));
     } catch {
       historyBox.replaceChildren(h("div", { class: "small muted" }, "会话记录取不到"));
@@ -259,8 +264,11 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
   }
 
   async function restore(turn: ConversationTurn): Promise<void> {
+    // 回放这一轮的消息与回复（点开就能看到当时的对话内容）
+    pushMessage("user", [bubble(turn.message)]);
     if (turn.xml === undefined) {
-      toast("这一轮没有生成协议，回看不改调试区", "warn");
+      pushMessage("agent", [bubble(`${turn.reply === "" ? "" : `${turn.reply}\n\n`}（${timeText(turn.at)} · 这一轮没有生成协议，调试区不变。）`)]);
+      chat.scrollTop = chat.scrollHeight;
       return;
     }
     draft = { mods: {}, datasourceIds: draft.datasourceIds ?? [...selectedDs], xml: turn.xml, ...(turn.serviceId === undefined ? {} : { serviceId: turn.serviceId }) };
@@ -271,7 +279,7 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     renderDraft();
     updateFinish();
     markSteps(1, 2);
-    pushMessage("agent", [bubble(`已载入当时的会话（${turn.at.slice(5, 16)}）：${turn.message}`)]);
+    pushMessage("agent", [bubble(`${turn.reply === "" ? "" : `${turn.reply}\n\n`}（${timeText(turn.at)} · 当时的协议已载入右侧调试区，可以接着改。）`)]);
     chat.scrollTop = chat.scrollHeight;
   }
 

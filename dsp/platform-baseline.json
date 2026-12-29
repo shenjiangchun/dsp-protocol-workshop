@@ -17,7 +17,7 @@
   "console/src/ui.ts": "sha256:07021dc29172d0125cde72424266c6ad5b3292da565633077e4aa7c83cc99d76",
   "console/src/views/caliber-panel.ts": "sha256:66a0cba0a51d024e034b703a771cf5bf91ec4fbaa37b9080641c97e25095fb0e",
   "console/src/views/create-chat.ts": "sha256:15b477dcf043e59731c29d921eace220d7a39aada9f2a1a24527c78d252ea257",
-  "console/src/views/create.ts": "sha256:7f658e96ee72acd4a2099c4a04c96d7512e9968efaf6fbd9a855487376c25504",
+  "console/src/views/create.ts": "sha256:956f650a899ee81bc5b924f5342bba1fd7cc324a13271f870f0624b610d77b17",
   "console/src/views/detail-tabs.ts": "sha256:e209c26851084f843c2324dde6a0d09ccbdc089054c6fcca9a8614ef95c7c2c2",
   "console/src/views/detail.ts": "sha256:35f6a479fc1df2440dca57f03627423f7b2ea4fd32fe83ce9a755cf46492c988",
   "console/src/views/login.ts": "sha256:63649e9197d1905d4e1667c875d353a681977c49800ef442f22ef80307535bcd",
@@ -332,7 +332,7 @@
   "verify/multi-node.ts": "sha256:b91eb2246541cd3b1be3f37d0612679cd42bfa6aa7cdc621cfede4451bcfa50e",
   "verify/walkthrough-check.mjs": "sha256:2345a0024aff66ac6850300b4e39066a55ad371c5f0a12c9f6b53394bcded8cd",
   "verify/walkthrough-server.mts": "sha256:77da08cc3a47670492b92c1bae6bc97a3d2f4aa8190a6991b35875c564d02327",
-  "verify/验证报告.md": "sha256:9de04e2cf981a1e56caff75412e0ba7cdc254540c6baaaa579d9b08c000c4e25"
+  "verify/验证报告.md": "sha256:ba7bbebcd3e7317b42e229cdf0ea51b69b614395c7cb33883b32c54a8b809e11"
  },
  "intranet": {
   "src/platform/intranet/auth.ts": "sha256:1c03807292a77abceb201e6eaace0b29e2ba0104db833f04188d840987b8c460",

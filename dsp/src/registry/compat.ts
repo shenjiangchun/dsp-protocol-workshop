@@ -3,7 +3,8 @@
  *
  * 入参：旧版每个入参在新版里必须还在、类型相同；新版不能把可选改成必填；默认值不能变；
  * 取值范围不能收紧；新版新增必填入参是破坏性变更。
- * 输出：旧版每个输出在新版里必须还在，交付方式与产物类型不能变；接口的 returns 指向的输出必须仍然存在。
+ * 输出：旧版每个输出在新版里必须还在，交付方式、产物类型与声明的字段不能变；
+ * 调用入口（决策 D169）：旧版声明的 API 方法与路径、MCP 工具名必须原样还在。
  */
 import type { InputParamPlan, Plan } from "../protocol/plan.ts";
 import { describeProduct } from "../runtime-contract.ts";
@@ -86,6 +87,36 @@ function compareInputs(oldPlan: Plan, newPlan: Plan, breaking: string[]): void {
   }
 }
 
+/** 输出两边声明的字段（决策 D169）：删除、改名、改类型算破坏性；新增可选列不算。没声明时返回 undefined，不比。 */
+function declaredFields(plan: Plan, ref: string): Record<string, string> | undefined {
+  const dot = ref.indexOf(".");
+  const step = plan.stepIndex[dot > 0 ? ref.slice(0, dot) : ref];
+  if (step === undefined) return undefined;
+  const out = dot > 0 ? step.outs.find((o) => o.name === ref.slice(dot + 1)) : step.outs[0];
+  if (out?.fields === undefined || out.fields.trim() === "") return undefined;
+  const fields: Record<string, string> = {};
+  for (const part of out.fields.split(",")) {
+    const [name, type] = part.trim().split(":");
+    if (name === undefined || name === "") continue;
+    fields[name] = (type ?? "string").replace(/!$/, "");
+  }
+  return Object.keys(fields).length === 0 ? undefined : fields;
+}
+
+function compareFields(plan: Plan, ref: string, next: Plan, nextRef: string, breaking: string[], label: string): void {
+  const oldFields = declaredFields(plan, ref);
+  const newFields = declaredFields(next, nextRef);
+  if (oldFields === undefined || newFields === undefined) return;
+  for (const [name, type] of Object.entries(oldFields)) {
+    const newType = newFields[name];
+    if (newType === undefined) {
+      breaking.push(`${label}删除了字段「${name}」`);
+      continue;
+    }
+    if (newType !== type) breaking.push(`${label}的字段「${name}」类型由 ${type} 改为 ${newType}`);
+  }
+}
+
 function compareOutputs(oldPlan: Plan, newPlan: Plan, breaking: string[]): void {
   const newByName = new Map(newPlan.outputs.map((o) => [o.name, o]));
   for (const old of oldPlan.outputs) {
@@ -103,10 +134,22 @@ function compareOutputs(oldPlan: Plan, newPlan: Plan, breaking: string[]): void 
     if (before.media !== undefined && after.media !== undefined && before.media !== after.media) {
       breaking.push(`输出「${old.name}」的媒体类型由 ${before.media} 改为 ${after.media}`);
     }
+    compareFields(oldPlan, old.from, newPlan, next.from, breaking, `输出「${old.name}」`);
   }
+  // 调用入口（决策 D169）：旧版声明的 API（方法+路径）与 MCP 工具名必须原样还在，否则旧调用方直接找不到。
+  const newApis = new Map(newPlan.expose.filter((e) => e.kind === "api").map((e) => [`${e.method} ${e.path}`, e]));
+  const newTools = new Set(newPlan.expose.filter((e) => e.kind === "mcp").map((e) => e.tool));
   for (const expose of oldPlan.expose) {
-    if (expose.kind === "api" && expose.returns !== undefined && !newByName.has(expose.returns)) {
-      breaking.push(`接口 ${expose.method} ${expose.path} 的 returns 指向的输出「${expose.returns}」在新版中不存在`);
+    if (expose.kind === "api") {
+      if (!newApis.has(`${expose.method} ${expose.path}`)) {
+        breaking.push(`接口 ${expose.method} ${expose.path} 在新版中被移除或改动了路径`);
+        continue;
+      }
+      if (expose.returns !== undefined && !newByName.has(expose.returns)) {
+        breaking.push(`接口 ${expose.method} ${expose.path} 的 returns 指向的输出「${expose.returns}」在新版中不存在`);
+      }
+    } else if (expose.kind === "mcp" && !newTools.has(expose.tool)) {
+      breaking.push(`MCP 工具「${expose.tool}」在新版中被移除或改名`);
     }
   }
 }

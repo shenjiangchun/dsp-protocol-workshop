@@ -143,7 +143,7 @@ test("内网模式装配（接库）：演示查询端口不装，没接的端�
     try {
       assert.equal(platform.mode, "intranet");
       assert.equal(platform.storage.kind, "mysql");
-      assert.equal(platform.pending.length, 8, "鉴权、查询、数据源目录、语义层、校验环境、环境信息、权限、凭据（渲染与沙箱已内置）");
+      assert.equal(platform.pending.length, 9, "鉴权、查询、数据源目录、语义层、校验环境、环境信息、语义检索、权限、凭据（渲染与沙箱已内置）");
       assert.ok(platform.pending.every((item) => item.includes("src/platform/intranet/")), platform.pending.join("；"));
       const query = platform.tools.query as QueryPort;
       const err = await caught(() => query.query({ datasource: "dw", sql: "SELECT 1", options: { maxRows: 10, timeoutMs: 1000 }, context: { runId: "r", principal: { kind: "owner", ownerId: "alice" }, signal: new AbortController().signal } }));

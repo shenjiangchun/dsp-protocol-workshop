@@ -28,12 +28,16 @@ export interface PlanCatalog {
   refresh(): Promise<void>;
   /** 引擎的 lookupProtocol：取不到返回 undefined；被禁用的服务抛 CONFLICT。 */
   lookup(ref: ProtocolRef): Plan | undefined;
+  /** 候选覆盖（决策 D173）：依赖预跑期间，跟随生效版本的引用解析到这个候选。 */
+  setCandidate(serviceId: string, plan: Plan, version: number): void;
+  clearCandidate(serviceId: string): void;
 }
 
 export function createPlanCatalog(registry: Pick<Registry, "listServices" | "listVersions">): PlanCatalog {
   const cache = new Map<string, CachedVersions>();
   let services: ServiceRecord[] = [];
   let plans: ReadonlyMap<string, Plan> = new Map();
+  const candidates = new Map<string, { plan: Plan; version: number }>();
 
   const key = (serviceId: string, version: number): string => `${serviceId}@${version}`;
 
@@ -73,11 +77,24 @@ export function createPlanCatalog(registry: Pick<Registry, "listServices" | "lis
         hint: "由服务负责人启用后再调用",
       });
     }
+    // 候选覆盖（决策 D173）：只对「跟随生效版本」的引用生效（没给版本号、别名是 stable 或没给）；固定版本与固定别名不受影响。
+    const followsActive = ref.version === undefined && (ref.alias === undefined || ref.alias === "stable");
+    const candidate = followsActive ? candidates.get(service.id) : undefined;
+    if (candidate !== undefined) return { ...candidate.plan, version: candidate.version };
     const version = versionOf(service, ref);
     const plan = version === undefined ? undefined : plans.get(key(service.id, version));
     // 带上版本号：嵌套调用的调用记录要写被调的是哪一版。
     return plan === undefined ? undefined : { ...plan, version };
   }
 
-  return { refresh, lookup };
+  return {
+    refresh,
+    lookup,
+    setCandidate(serviceId, plan, version) {
+      candidates.set(serviceId, { plan, version });
+    },
+    clearCandidate(serviceId) {
+      candidates.delete(serviceId);
+    },
+  };
 }

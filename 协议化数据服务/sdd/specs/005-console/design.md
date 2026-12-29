@@ -100,3 +100,7 @@ src/adapters/start.ts   命令行入口（npm run demo）
 - `test/console-api.test.ts`：起一个只监听回环地址临时端口的实例，用 `fetch` 走真实 HTTP，覆盖会话、列表详情、激活资格、升级、创建流、停用启用回退定时、监控审计、MCP 入口。
 - `test/console-front.test.ts`：页面源文件不超过 500 行；运行期引用不出 `console/`；类型只从共享类型文件引；入口页引用的文件都存在。
 - 浏览器走查与直连脚本的证据在 `dsp/verify/`，结论见 `dsp/verify/验证报告.md`。
+
+## 5.14 评审整改设计（2026-12-29，D171）
+
+`FixedCase` 加 `values?: Array<{ field: string; equals: string }>`；`fixTestCase` 为每个值生成一条 `<expect field=… equals=…/>`。`seed.fixedFrom` 与页面 `create.ts` 的固化逻辑：单行表格 → values = 全部列（字符串化），不再只固化第一列。取值在固化时观测，同一实例内重跑必相等；数值公式被改动时用例失败，×12→×24 这类错误在激活前被拦下。

@@ -44,8 +44,10 @@ export interface ExecutionRequest {
   signal?: AbortSignal;
   /** 调试模式：不推送、不写审计，每步保留样本。 */
   debug?: boolean;
-  /** 放行 effect="write" 的请求：接口、MCP、定时调用为 true；调试默认不给，验收在激活时给（激活即同意）。 */
+  /** 放行 effect="write" 的请求：接口、MCP、定时调用为 true；调试默认不给。 */
   allowWrites?: boolean;
+  /** 写替身（决策 D168）：验收期间的 write 请求记下而不外发，真实提交恒为 0。 */
+  stubWrites?: boolean;
   onEvent?: (event: RunEvent) => void;
 }
 
@@ -56,6 +58,8 @@ export interface ExecutionTrace {
   error?: ErrorShape & { stepId?: string };
   dbCalls: number;
   httpCalls: number;
+  /** 写替身（决策 D168）记下的 write 请求：只在 stubWrites 打开时有；不含真实外发。 */
+  stubbedWrites?: Array<{ method: string; url: string; body?: string }>;
 }
 
 export interface ExecutionResult {

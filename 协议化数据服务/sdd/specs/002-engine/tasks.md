@@ -17,3 +17,9 @@
 ## 完成情况
 
 完成于 2026-12-26。子协议调用单独放在 engine/call.ts，运行结束回调 onProtocolRun（决策 D76）；统一错误 DspError 带行列（决策 D65）。测试在 engine-executor、engine-control、engine-limits、engine-trace 四个文件里。
+
+## 评审整改（2026-12-29）
+
+- [x] 2.10.1 验收写隔离（D168）：含写服务验收真实发送 0、替身记录目标与内容
+- [x] 2.10.2 回退语义（D170）：v2→v3→v2→v4 回退目标是 v2
+- [x] 2.10.3 依赖候选预跑（D173）：删列候选被拦并列出依赖链

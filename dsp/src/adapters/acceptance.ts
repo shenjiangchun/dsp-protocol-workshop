@@ -89,8 +89,10 @@ async function runCase(plan: Plan, testCase: TestCasePlan, index: number, contex
       trigger: "debug",
       runId: `test:${context.serviceId}@${context.version}:${index}`,
       debug: true,
-      // 激活即同意：验收用例允许执行写步骤（写到哪由出站白名单决定）
+      // 写隔离（决策 D168）：验收期间的 write 步骤走替身（记录而不外发），真实提交恒为 0；
+      // 原则：审批决定谁能发布，测试隔离决定验收期间发生什么。
       allowWrites: true,
+      stubWrites: true,
     });
   } catch (err) {
     return fail(`运行抛出了错误：${err instanceof Error ? err.message : String(err)}`);

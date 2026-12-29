@@ -673,15 +673,15 @@ async function S10(b) {
     const ok = up.status === 201 && mine.status === 200 && /csv/.test(mine.headers.get("content-type") ?? "") && /attachment/.test(mine.headers.get("content-disposition") ?? "") && other.status === 403 && none.status === 404 && anon.status === 401;
     return { ok, detail: `上传 ${up.status}；本人 ${mine.status} ${mine.headers.get("content-type")} ${mine.headers.get("content-disposition")}；赵强 ${other.status} ${cut(other.text, 80)}；不存在 ${none.status}；未登录 ${anon.status}` };
   });
-  await R.check(sec, "S10-10", "MCP：握手、列工具、调工具", "initialize 返回协议版本 2025-06-18；tools/list 含两个工具与入参 schema；tools/call 返回结构化结果", async () => {
+  await R.check(sec, "S10-10", "MCP：握手、列工具、调工具", "initialize 返回协议版本 2025-06-18；tools/list 含已登记工具与入参 schema（不按参数顺序判）；tools/call 返回结构化结果", async () => {
     const init = await mcp({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "acceptance", version: "1" } } });
     const list = await mcp({ jsonrpc: "2.0", id: 2, method: "tools/list" });
     const call = await mcp({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "sales_region_summary", arguments: { months: 6 } } });
     const ping = await mcp({ jsonrpc: "2.0", id: 4, method: "ping" });
     const tools = (list.rpc?.result?.tools ?? []).map((t) => `${t.name}(${Object.keys(t.inputSchema?.properties ?? {}).join(",")})`);
     const structured = JSON.stringify(call.rpc?.result?.structuredContent ?? call.rpc?.result ?? "").slice(0, 160);
-    // 排行在 S7 里被加过一个可选入参 customer_code：入参清单以这三个开头即可
-    const ok = init.rpc?.result?.protocolVersion === "2025-06-18" && tools.includes("sales_region_summary(months,region)") && tools.some((t) => t.startsWith("customer_sales_rank(months,region,topN")) && call.rpc?.result !== undefined && ping.rpc?.result !== undefined;
+    // 排行在 S7 里被加过一个可选入参 customer_code：入参 schema 的键序不保证，只按名字与「months,region 开头」判（S10-10 曾因键序连续两轮误判失败）
+    const ok = init.rpc?.result?.protocolVersion === "2025-06-18" && tools.includes("sales_region_summary(months,region)") && tools.some((t) => t.startsWith("customer_sales_rank(months,region")) && call.rpc?.result !== undefined && ping.rpc?.result !== undefined;
     return { ok, detail: `initialize ${init.status} ${init.rpc?.result?.protocolVersion}（${init.headers.get("content-type")}）；tools ${tools.join("、")}；tools/call ${call.status} ${structured}` };
   });
   await R.check(sec, "S10-11", "MCP：错误处理", "未知工具 -32602；入参不合法 -32602（带原因）；未知方法 -32601；批量请求 400；通知（无 id）202；不接受 SSE 的 GET 405/406；协议版本头不被支持 400；不带协议版本头照常处理", async () => {

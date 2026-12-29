@@ -1,7 +1,7 @@
 /**
  * 服务列表与详情的视图组装：注册表里的记录 + 协议文档 + 激活资格，折算成页面要的形状。
  */
-import type { Actor, VersionRecord } from "../../registry/types.ts";
+import type { Actor, ServiceRecord, VersionRecord } from "../../registry/types.ts";
 import { compare } from "../../registry/compat.ts";
 import { decide, secondPersonReasons } from "../../registry/gate.ts";
 import { allSteps } from "../../protocol/graph.ts";
@@ -58,13 +58,12 @@ function riskOf(plan: Plan | undefined, xml: string | undefined, state: ConsoleS
 const compatOf = (oldPlan: Plan | undefined, newPlan: Plan | undefined): CompatView | undefined =>
   oldPlan !== undefined && newPlan !== undefined ? compare(oldPlan, newPlan) : undefined;
 
-/** 一键回退会回到的版本：生效版本之下、与它兼容的最近一个旧版本。验收用例过不过，要到回退时才知道。 */
-const rollbackTarget = (active: VersionRecord | undefined, versions: VersionRecord[]): number | undefined => {
-  if (active === undefined) return undefined;
-  return versions
-    .filter((record) => record.state === "retired" && record.version < active.version)
-    .sort((a, b) => b.version - a.version)
-    .find((record) => compatOf(active.plan, record.plan)?.compatible === true)?.version;
+/** 一键回退会回到的版本（决策 D170）：切换前的上一生效版本（activeBefore），与当前版本兼容才可一键回退；验收过不过要到回退时才知道。 */
+const rollbackTarget = (service: ServiceRecord, active: VersionRecord | undefined, versions: VersionRecord[]): number | undefined => {
+  if (active === undefined || service.activeBefore === undefined) return undefined;
+  const target = versions.find((record) => record.version === service.activeBefore && record.state === "retired");
+  if (target === undefined) return undefined;
+  return compatOf(active.plan, target.plan)?.compatible === true ? target.version : undefined;
 };
 
 export async function listServices(state: ConsoleState, stats?: Map<string, CallStats>): Promise<ServiceListItem[]> {
@@ -210,7 +209,7 @@ export async function serviceDetail(state: ConsoleState, actor: Actor, serviceId
   }
   const compat = compatOf(activeRecord?.plan, record.plan);
   if (compat !== undefined && service.activeVersion !== record.version) detail.compat = compat;
-  const target = rollbackTarget(activeRecord, versions);
+  const target = rollbackTarget(service, activeRecord, versions);
   if (target !== undefined) detail.rollbackTo = target;
   return detail;
 }

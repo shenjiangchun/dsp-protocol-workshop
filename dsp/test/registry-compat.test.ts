@@ -114,28 +114,28 @@ describe("兼容性：入参", () => {
 
 describe("兼容性：输出", () => {
   test("旧版的输出在新版里被移除：破坏性，接口的 returns 也跟着断掉", () => {
-    const result = compare(baseline(), baseline({ outputs: [output({ name: "rows2", from: "rows" })], expose: [] }));
+    const result = compare(baseline(), baseline({ outputs: [output({ name: "rows2", from: "rows" })], expose: [api("/v1/sales", { returns: "items" })] }));
     assert.equal(result.compatible, false);
     assert.deepEqual(result.breaking, ["输出「items」在新版中被移除", "接口 GET /v1/sales 的 returns 指向的输出「items」在新版中不存在"]);
   });
 
   test("交付方式改变：破坏性", () => {
-    const result = compare(baseline(), baseline({ outputs: [output({ as: "content" })], expose: [] }));
+    const result = compare(baseline(), baseline({ outputs: [output({ as: "content" })], expose: [api("/v1/sales", { returns: "items" })] }));
     assert.deepEqual(result.breaking, ["输出「items」的交付方式由 inline 改为 content"]);
   });
 
   test("产物类型改变：破坏性", () => {
-    const next = baseline({ nodes: [makeStep("rows", "expr")], outputs: [output()], expose: [] });
+    const next = baseline({ nodes: [makeStep("rows", "expr")], outputs: [output()], expose: [api("/v1/sales", { returns: "items" })] });
     const result = compare(baseline(), next);
     assert.equal(result.compatible, false);
     assert.match(result.breaking.join(), /输出「items」的产物类型由 table 改为 json/);
   });
 
   test("产物类型没变：兼容；声明的 out 类型优先于按工具推断", () => {
-    const next = baseline({ nodes: [makeStep("rows", "formula")], outputs: [output()], expose: [] });
+    const next = baseline({ nodes: [makeStep("rows", "formula")], outputs: [output()], expose: [api("/v1/sales", { returns: "items" })] });
     assert.equal(compare(baseline(), next).compatible, true);
     const declared = makeStep("rows", "expr", { outs: [{ name: "out", type: "table" }] });
-    assert.equal(compare(baseline(), baseline({ nodes: [declared], outputs: [output({ from: "rows.out" })], expose: [] })).compatible, true);
+    assert.equal(compare(baseline(), baseline({ nodes: [declared], outputs: [output({ from: "rows.out" })], expose: [api("/v1/sales", { returns: "items" })] })).compatible, true);
   });
 
   test("媒体类型改变：破坏性", () => {
@@ -143,7 +143,7 @@ describe("兼容性：输出", () => {
       baseline({
         nodes: [makeStep("page", "render", { outs: [{ name: "out", type: "text", media }] })],
         outputs: [output({ from: "page.out", as: "content" })],
-        expose: [],
+        expose: [api("/v1/sales", { returns: "items" })],
       });
     const result = compare(page("text/markdown"), page("text/html"));
     assert.deepEqual(result.breaking, ["输出「items」的媒体类型由 text/markdown 改为 text/html"]);
@@ -166,5 +166,53 @@ describe("兼容性：输出", () => {
   test("没有 returns 的接口与 MCP 暴露不参与比较", () => {
     const next = baseline({ expose: [api("/v1/sales"), mcp("sales")] });
     assert.equal(compare(baseline(), next).compatible, true);
+  });
+});
+
+describe("兼容性：输出字段与调用入口（决策 D169）", () => {
+  const rowsWith = (fields: string | undefined) => makeStep("rows", "sql", { outs: [{ name: "rows", ...(fields === undefined ? {} : { fields }) }] });
+
+  test("输出声明字段被删除、改名或改类型：破坏性", () => {
+    const before = baseline({ nodes: [rowsWith("amount:decimal,region:string")] });
+    const removed = baseline({ nodes: [rowsWith("region:string")] });
+    assert.deepEqual(compare(before, removed).breaking, ["输出「items」删除了字段「amount」"]);
+    const renamed = baseline({ nodes: [rowsWith("revenue:decimal,region:string")] });
+    assert.deepEqual(compare(before, renamed).breaking, ["输出「items」删除了字段「amount」"]);
+    const retyped = baseline({ nodes: [rowsWith("amount:string,region:string")] });
+    assert.deepEqual(compare(before, retyped).breaking, ["输出「items」的字段「amount」类型由 decimal 改为 string"]);
+  });
+
+  test("输出新增可选字段：兼容", () => {
+    const before = baseline({ nodes: [rowsWith("amount:decimal")] });
+    const after = baseline({ nodes: [rowsWith("amount:decimal,attainment:decimal")] });
+    assert.equal(compare(before, after).compatible, true);
+  });
+
+  test("两边都没声明字段：不比，兼容", () => {
+    const before = baseline({ nodes: [rowsWith(undefined)] });
+    const after = baseline({ nodes: [rowsWith(undefined)] });
+    assert.equal(compare(before, after).compatible, true);
+  });
+
+  test("旧版 API 的方法或路径改动：破坏性，并列出入口", () => {
+    const before = baseline();
+    const renamed = baseline({ expose: [api("/v1/sales-v2", { returns: "items" })] });
+    assert.deepEqual(compare(before, renamed).breaking, ["接口 GET /v1/sales 在新版中被移除或改动了路径"]);
+    const methodChanged = baseline({ expose: [{ ...api("/v1/sales", { returns: "items" }), method: "POST" }] });
+    assert.deepEqual(compare(before, methodChanged).breaking, ["接口 GET /v1/sales 在新版中被移除或改动了路径"]);
+  });
+
+  test("新版新增 API：兼容（旧调用方不受影响）", () => {
+    const before = baseline();
+    const after = baseline({ expose: [api("/v1/sales", { returns: "items" }), api("/v1/sales/latest", { returns: "items" })] });
+    assert.equal(compare(before, after).compatible, true);
+  });
+
+  test("MCP 工具名改动：破坏性", () => {
+    const before = baseline({ expose: [api("/v1/sales", { returns: "items" }), mcp("sales_summary")] });
+    const renamed = baseline({ expose: [api("/v1/sales", { returns: "items" }), mcp("sales_summary_v2")] });
+    assert.deepEqual(compare(before, renamed).breaking, ["MCP 工具「sales_summary」在新版中被移除或改名"]);
+    const kept = baseline({ expose: [api("/v1/sales", { returns: "items" }), mcp("sales_summary")] });
+    assert.equal(compare(before, kept).compatible, true);
   });
 });

@@ -212,6 +212,8 @@ export interface FixedCase {
   rowsMax?: number;
   field?: string;
   equals?: string;
+  /** 关键值断言（决策 D171）：单行表格把全部列取值固化下来，公式改了数值就变，用例必失败。 */
+  values?: Array<{ field: string; equals: string }>;
 }
 
 const lastStepId = (doc: ProtocolDoc | undefined): string => (doc === undefined ? "summary" : (allSteps(doc).at(-1)?.id ?? "summary"));
@@ -232,6 +234,7 @@ export function fixTestCase(xml: string, fixed: FixedCase, name: string = DEBUG_
     ? `      <expect from="${esc(from)}"/>`
     : `      <expect from="${esc(from)}" rowsMin="${fixed.rowsMin ?? 1}"${fixed.rowsMax === undefined ? "" : ` rowsMax="${fixed.rowsMax}"`}/>`];
   if (fixed.field !== undefined && fixed.equals !== undefined) expects.push(`      <expect from="${esc(from)}" field="${esc(fixed.field)}" equals="${esc(fixed.equals)}"/>`);
+  for (const value of fixed.values ?? []) expects.push(`      <expect from="${esc(from)}" field="${esc(value.field)}" equals="${esc(value.equals)}"/>`);
   const body = [`    <case name="${esc(name)}" label="${esc(fixed.label)}">`];
   if (params !== "") body.push("      <with>", params, "      </with>");
   body.push(...expects, "    </case>");

@@ -337,16 +337,17 @@ describe("控制台：页面接口、MCP 入口与静态页面", () => {
     assert.equal((enabled.body as { result: { enabled: boolean } }).result.enabled, true);
     const run = await alice("POST", "/console/api/services/sales.region.brief/run-schedule", {});
     assert.equal((run.body as { result: { status: string } }).result.status, "ok");
-    // 接受过破坏性变更之后，没有与当前版本兼容的旧版本可回退：注册表拒绝并提示显式激活旧版本
+    // 决策 D170：撤销上次发布的默认目标是切换前的上一版本 v3，但 v3 与当前版本（v4 改了默认值）不兼容：拒绝并提示显式激活旧版本
     const refused = await alice("POST", "/console/api/services/sales.region.summary/rollback", {});
     assert.equal(refused.status, 409);
-    assert.match((refused.body as { error: { message: string } }).error.message, /没有可回退的兼容版本/);
-    assert.equal(((await alice("GET", "/console/api/services/sales.region.summary")).body as { rollbackTo?: number }).rollbackTo, undefined, "没有兼容的旧版本时，详情不告诉页面可以回退到哪");
+    assert.match((refused.body as { error: { message: string } }).error.message, /不能回退到切换前的版本 v3：与当前版本的入参或输出不兼容/);
+    assert.equal(((await alice("GET", "/console/api/services/sales.region.summary")).body as { rollbackTo?: number }).rollbackTo, undefined, "切换前的版本不兼容时，详情不告诉页面可以回退到哪");
     const back = await alice("POST", "/console/api/services/sales.region.summary/activate", { version: 3, acceptBreaking: true });
     assert.equal((back.body as { result: { switched: boolean } }).result.switched, true);
-    assert.equal(((await alice("GET", "/console/api/services/sales.region.summary")).body as { rollbackTo?: number }).rollbackTo, 2, "详情告诉页面一键回退会回到哪一版");
+    assert.equal(((await alice("GET", "/console/api/services/sales.region.summary")).body as { rollbackTo?: number }).rollbackTo, undefined, "v3 的切换前版本是 v4，v4 不兼容：不能一键回退，走「激活此版本」");
     const rolled = await alice("POST", "/console/api/services/sales.region.summary/rollback", {});
-    assert.deepEqual([(rolled.body as { result: { version: number; previousVersion: number } }).result.version, (rolled.body as { result: { version: number; previousVersion: number } }).result.previousVersion], [2, 3]);
+    assert.equal(rolled.status, 409, "撤销上次发布的目标 v4 不兼容：拒绝，不静默挑 v2");
+    assert.match((rolled.body as { error: { message: string } }).error.message, /不能回退到切换前的版本 v4/);
     const forbidden = await as("bob", "POST", "/console/api/services/sales.region.summary/disable", {});
     assert.equal(forbidden.status, 403, "不是负责人也不是管理员，不能禁用");
   });
@@ -375,7 +376,8 @@ describe("控制台：页面接口、MCP 入口与静态页面", () => {
     assert.ok(nested.calls.some((callRow) => callRow.callerServiceName === "各大区销售简报"), "嵌套调用的记录带调用方");
     const audit = (await alice("GET", "/console/api/audit?limit=200")).body as { audit: { type: string; serviceName: string; actorId: string }[] };
     assert.ok(audit.audit.some((event) => event.type === "activate" && event.serviceName === "客户联系明细" && event.actorId === "周妍"));
-    assert.ok(audit.audit.some((event) => event.type === "rollback" && event.serviceName === "各大区销售汇总"));
+    // 决策 D170：控制台流程里一键回退被拒（不兼容），注册表层仍有成功回退的审计（见 registry.test.ts）；这里核对升级审计
+    assert.ok(audit.audit.some((event) => event.type === "upgrade" && event.serviceName === "各大区销售汇总"));
   });
 
   it("MCP 入口：initialize、未登录 401、tools/list、tools/call、入参错误、未知方法", async () => {

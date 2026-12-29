@@ -54,7 +54,7 @@ async function runHttp(call: ToolCall): Promise<ToolResult> {
     fail(call, {
       code: "FORBIDDEN",
       message: "写操作未获准",
-      hint: '接口、MCP 与定时调用放行写步骤；调试运行要写操作时显式开（runDebug 的 allowWrites），验收用例在激活时放行',
+      hint: '接口、MCP 与定时调用放行写步骤；调试运行要写操作时显式开（runDebug 的 allowWrites）；验收用例在激活时经写替身执行，不会真实外发（决策 D168）',
     });
   }
 

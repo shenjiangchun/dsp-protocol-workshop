@@ -1,13 +1,7 @@
 /**
  * 注册表：保存、激活、禁用、启用、回退，以及运行期解析可调用的版本。
- *
- * 不变量：
- * - 不提供删除。已激活过的版本内容不可变（由存储保证），未激活的草稿被新草稿原地覆盖。
- * - 激活前依次过四道关：版本可激活、激活资格、验收用例全部通过、与当前生效版本兼容。
- *   不兼容时不切换，只把新版本标成“待确认”，等负责人显式确认（acceptBreaking）。
- * - 切换在一个事务里完成：换下旧版本、激活新版本、改服务指针与别名、写审计。
- *   审计写入失败，整个事务回滚。
- * - 禁用与启用只改 enabled，版本与定义都保留。
+ * 不变量：不提供删除；激活前过四道关（可激活、资格、验收用例、与生效版本兼容——不兼容时标「待确认」等显式确认）；
+ * 依赖候选预跑（D173）不过同样不切换；切换在一个事务里完成，审计写入失败整体回滚；禁用与启用只改 enabled。
  */
 import { DspError } from "../core/errors.ts";
 import type { Issue } from "../core/errors.ts";
@@ -16,6 +10,7 @@ import type { Plan } from "../protocol/plan.ts";
 import { hashText, jsonDetail } from "../runtime-contract.ts";
 import type { AuditEvent, TestContext, TestReport } from "../runtime-contract.ts";
 import { compare } from "./compat.ts";
+import { preflightDependents, retestDependents } from "./dependents.ts";
 import { decide } from "./gate.ts";
 import { createJobBook } from "./jobs.ts";
 import type { JobBook, JobSync } from "./jobs.ts";
@@ -69,11 +64,14 @@ export class Registry {
   private readonly sandboxVerified: boolean;
   private readonly jobs: JobBook | undefined;
   private readonly localAudit: AuditEvent[] = [];
+  /** 候选版本覆盖（决策 D173）：依赖候选预跑时把候选版本临时指给跟随生效版本的引用。 */
+  private readonly catalog: RegistryOptions["catalog"];
 
   constructor(options: RegistryOptions) {
     this.store = options.store;
     this.compiler = options.compiler;
     this.testRunner = options.runTests;
+    this.catalog = options.catalog;
     this.clock = options.now ?? (() => new Date());
     this.sandboxVerified = options.sandboxVerified ?? false;
     this.jobs = options.schedule === undefined ? undefined : createJobBook({ store: options.store, schedule: options.schedule });
@@ -257,6 +255,16 @@ export class Registry {
       return { switched: false, version, reason: "incompatible", breaking };
     }
 
+    // 三·五、依赖候选预跑（决策 D173）：切换前让直接依赖方在候选版本上重跑验收，失败则保留原版本
+    const dependents = await this.dependentsOf(serviceId);    const preflight = await preflightDependents(dependents, { store: this.store, runTests: this.testRunner, catalog: this.catalog, candidate: { serviceId, plan, version } });
+    if (preflight.length > 0) {
+      throw semantic(
+        `依赖候选预跑未通过：${preflight.length} 个直接依赖方在候选版本上验收失败，已保留原版本`,
+        `修正协议或依赖方的验收用例后重试：${preflight.map((item) => `「${item.serviceId}」${item.failures.join("；")}`).join("；")}`,
+        { dependents: preflight.map((item) => ({ serviceId: item.serviceId, failures: item.failures })) },
+      );
+    }
+
     // 四、同一事务里切换。
     const review: ReviewRecord | undefined = gate.needsSecondPerson ? { reviewerId: actor.id, contentHash: record.contentHash, at: this.iso() } : undefined;
     await this.switch(serviceId, version, record.contentHash, {
@@ -264,8 +272,7 @@ export class Registry {
       review,
       audit: { type: service.activeVersion === undefined ? "activate" : "upgrade", ...audit, detail: jsonDetail({ compatible, breaking, previousVersion: previous?.version }) },
     });
-    const dependents = await this.dependentsOf(serviceId);
-    const retested = compatible ? [] : await this.retest(dependents);
+    const retested = compatible ? [] : await retestDependents(dependents, { store: this.store, runTests: this.testRunner });
     if (retested.length > 0) {
       await this.writeAudit({ type: "upgrade", ...audit, detail: jsonDetail({ phase: "retest", retested }) });
     }
@@ -316,6 +323,8 @@ export class Registry {
       const updated: ServiceRecord = {
         ...service,
         activeVersion: version,
+        // 决策 D170：记下切换前的生效版本，「撤销上次发布」默认回到它。
+        activeBefore: previousVersion,
         enabled: opts.preserveEnabled ? service.enabled : true,
         alias: { ...service.alias, stable: version },
         updatedAt: this.iso(),
@@ -330,21 +339,6 @@ export class Registry {
       const record = await this.store.getVersion(serviceId, version);
       if (record !== undefined) this.jobs?.register(service, record);
     }
-  }
-
-  /** 不兼容切换之后，重跑仍然启用的依赖方的验收用例。尽力而为，不阻断切换。 */
-  private async retest(dependents: DependentInfo[]): Promise<RetestResult[]> {
-    const out: RetestResult[] = [];
-    for (const dependent of dependents) {
-      if (!dependent.enabled) continue;
-      const record = await this.store.getVersion(dependent.serviceId, dependent.version);
-      const owner = await this.store.getService(dependent.serviceId);
-      if (record?.plan === undefined) continue;
-      const report = await this.runTests(record.plan, { serviceId: dependent.serviceId, version: dependent.version, ownerId: owner?.ownerId ?? "" });
-      const failures = failuresOf(report);
-      out.push({ serviceId: dependent.serviceId, ok: report?.ok === true && failures.length === 0, failures });
-    }
-    return out;
   }
 
   // ───────────── 禁用、启用、回退 ─────────────
@@ -395,7 +389,7 @@ export class Registry {
     return enabled;
   }
 
-  /** 回退：从当前生效版本往下找，切到第一个仍然兼容且验收用例通过的版本。 */
+  /** 回退 = 撤销上次发布（决策 D170）：默认目标是切换前的上一生效版本（activeBefore），不按版本号往下试（可能带回刚放弃的问题版本）；上一版本不可用时报错并列候选；旧数据没有 activeBefore 时按旧逻辑往下找（迁移兼容）。 */
   async rollback(serviceId: string, actor: Actor): Promise<RollbackResult> {
     const service = await this.requireService(serviceId);
     assertOwner(service, actor, "回退");
@@ -403,14 +397,39 @@ export class Registry {
     if (currentVersion === undefined) throw conflict(`服务「${serviceId}」没有生效版本，无法回退`);
     const current = await this.store.getVersion(serviceId, currentVersion);
     const currentPlan = current === undefined ? undefined : this.requirePlan(current);
+
+    const usable = async (candidate: VersionRecord | undefined): Promise<string | undefined> => {
+      if (candidate === undefined || candidate.state !== "retired") return "不是已退役版本";
+      if (candidate.plan === undefined || currentPlan === undefined) return "没有编译计划";
+      if (!compare(currentPlan, candidate.plan).compatible) return "与当前版本的入参或输出不兼容";
+      const report = await this.runTests(candidate.plan, { serviceId, version: candidate.version, ownerId: service.ownerId });
+      return report?.ok === true && report.results.length > 0 ? undefined : "验收用例未全部通过";
+    };
+
+    const targetVersion = service.activeBefore;
+    if (targetVersion !== undefined) {
+      const target = await this.store.getVersion(serviceId, targetVersion);
+      const problem = await usable(target);
+      if (problem === undefined && target !== undefined) {
+        await this.switch(serviceId, target.version, target.contentHash, {
+          preserveEnabled: true,
+          audit: { type: "rollback", serviceId, version: target.version, actorId: actor.id, detail: jsonDetail({ from: currentVersion, activeBefore: targetVersion }) },
+        });
+        return { version: target.version, previousVersion: currentVersion, dependents: await this.dependentsOf(serviceId) };
+      }
+      const retired = (await this.store.listVersions(serviceId)).filter((record) => record.state === "retired" && record.version < currentVersion).sort((a, b) => b.version - a.version);
+      throw conflict(
+        `不能回退到切换前的版本 v${targetVersion}：${problem}`,
+        `可以显式激活某个旧版本：${retired.map((record) => `v${record.version}`).join("、")}`,
+      );
+    }
+
+    // 旧数据没有 activeBefore：按旧逻辑往下找（迁移兼容）。
     const candidates = (await this.store.listVersions(serviceId))
       .filter((record) => record.state === "retired" && record.version < currentVersion)
       .sort((a, b) => b.version - a.version);
     for (const candidate of candidates) {
-      if (candidate.plan === undefined || currentPlan === undefined) continue;
-      if (!compare(currentPlan, candidate.plan).compatible) continue;
-      const report = await this.runTests(candidate.plan, { serviceId, version: candidate.version, ownerId: service.ownerId });
-      if (report?.ok !== true || report.results.length === 0) continue;
+      if (await usable(candidate) !== undefined) continue;
       await this.switch(serviceId, candidate.version, candidate.contentHash, {
         preserveEnabled: true,
         audit: { type: "rollback", serviceId, version: candidate.version, actorId: actor.id, detail: jsonDetail({ from: currentVersion }) },

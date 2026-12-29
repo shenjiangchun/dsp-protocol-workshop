@@ -39,6 +39,8 @@ export interface ServiceRecord {
   ownerId: string;
   /** 当前生效版本号；从未激活时为空。 */
   activeVersion?: number;
+  /** 切换前的上一生效版本（决策 D170）：一键回退 = 撤销上次发布，默认回到它。 */
+  activeBefore?: number;
   /** 禁用后对外不可调用，版本与定义都保留。 */
   enabled: boolean;
   /** 别名到版本号。stable 始终指向当前生效版本。 */
@@ -211,6 +213,11 @@ export interface RegistryOptions {
   audit?: AuditSink;
   /** 脚本沙箱是否已通过隔离验证，默认 false。 */
   sandboxVerified?: boolean;
+  /** 候选版本覆盖（决策 D173）：依赖候选预跑时把候选版本临时指给跟随生效版本的引用。结构化声明，实现由装配层注入。 */
+  catalog?: {
+    setCandidate(serviceId: string, plan: Plan, version: number): void;
+    clearCandidate(serviceId: string): void;
+  };
   /** 定时触发：激活与启用时登记，禁用与切换时取消。缺省不登记。 */
   schedule?: { port: SchedulerPort; buildJob: (info: ScheduledJobInfo) => ScheduledJob };
 }

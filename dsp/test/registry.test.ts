@@ -28,6 +28,8 @@ interface HarnessOptions {
   sandboxVerified?: boolean;
   audit?: RegistryAuditSink;
   schedule?: { port: SchedulerPort; buildJob: (info: { expose: { cron: string; tz: string } }) => ScheduledJob };
+  /** 候选覆盖（决策 D173）：依赖候选预跑用；测试里传假实现记录调用。 */
+  catalog?: { setCandidate(serviceId: string, plan: Plan, version: number): void; clearCandidate(serviceId: string): void };
 }
 
 /** 默认的跑用例：记录跑过的计划，全部通过。 */
@@ -48,6 +50,7 @@ function harness(options: HarnessOptions = {}) {
     sandboxVerified: options.sandboxVerified,
     audit: options.audit,
     schedule: options.schedule,
+    catalog: options.catalog,
     now: () => new Date("2026-12-26T01:00:00.000Z"),
   });
   return { store, compiler, registry, tested };
@@ -519,10 +522,11 @@ describe("注册表：回退", () => {
     assert.deepEqual(service?.alias, { stable: 1 });
     assert.deepEqual(await states(h, "a"), [[1, "active"], [2, "retired"]]);
     assert.equal(h.registry.auditLog().at(-1)?.type, "rollback");
-    await expectDspError(() => h.registry.rollback("a", ALICE), "CONFLICT", /没有可回退/);
+    // 决策 D170：再回退一次 = 撤销上一次回退，回到 v2
+    assert.equal((await h.registry.rollback("a", ALICE)).version, 2);
   });
 
-  test("回退会越过不兼容的版本", async () => {
+  test("回退到切换前不兼容的版本时报错并列候选", async () => {
     const h = harness();
     await activateA1(h);
     // v2 多了一个必填入参：相对 v1 不兼容，显式确认后切换。
@@ -534,12 +538,12 @@ describe("注册表：回退", () => {
     await h.registry.save({ xml: xmlOf("a", "3"), actor: ALICE });
     await h.registry.activate("a", 3, ALICE, { acceptBreaking: true });
 
-    const result = await h.registry.rollback("a", ALICE);
-    assert.deepEqual([result.version, result.previousVersion], [1, 3]);
-    assert.deepEqual(await states(h, "a"), [[1, "active"], [2, "retired"], [3, "retired"]]);
+    // 决策 D170：撤销上次发布的默认目标是 v2，但 v2 与当前版本不兼容——报错并列候选，不静默挑一个。
+    await expectDspError(() => h.registry.rollback("a", ALICE), "CONFLICT", /不能回退到切换前的版本 v2：与当前版本的入参或输出不兼容/);
+    assert.deepEqual(await states(h, "a"), [[1, "retired"], [2, "retired"], [3, "active"]]);
   });
 
-  test("回退会越过验收用例不通过的版本", async () => {
+  test("回退到切换前的版本验收不通过时报错", async () => {
     let failTwoNodes = false;
     const h = harness({
       runTests: async (plan) => {
@@ -556,7 +560,27 @@ describe("注册表：回退", () => {
     }
     assert.equal((await h.registry.get("a"))?.activeVersion, 3);
     failTwoNodes = true;
-    assert.equal((await h.registry.rollback("a", ALICE)).version, 1);
+    // 决策 D170：默认目标是 v2（切换前的版本），验收不通过时报错，不再越过它去选 v1
+    await expectDspError(() => h.registry.rollback("a", ALICE), "CONFLICT", /不能回退到切换前的版本 v2：验收用例未全部通过/);
+  });
+
+  test("撤销上次发布：默认回到切换前的上一版本，不按版本号往下找（评审 P1-13）", async () => {
+    const h = harness();
+    await activateA1(h);
+    h.compiler.add(xmlOf("a", "2"), { plan: planA2() });
+    await h.registry.save({ xml: xmlOf("a", "2"), actor: ALICE });
+    await h.registry.activate("a", 2, ALICE);
+    h.compiler.add(xmlOf("a", "3"), { plan: planA2() });
+    await h.registry.save({ xml: xmlOf("a", "3"), actor: ALICE });
+    await h.registry.activate("a", 3, ALICE);
+    // v3 → 回退到 v2（切换前的版本）
+    assert.equal((await h.registry.rollback("a", ALICE)).version, 2);
+    h.compiler.add(xmlOf("a", "4"), { plan: planA2() });
+    await h.registry.save({ xml: xmlOf("a", "4"), actor: ALICE });
+    await h.registry.activate("a", 4, ALICE);
+    // 按版本号往下找会先选中 v3（刚放弃的版本）；撤销上次发布应回到 v2
+    assert.equal((await h.registry.rollback("a", ALICE)).version, 2);
+    assert.deepEqual(await states(h, "a"), [[1, "retired"], [2, "active"], [3, "retired"], [4, "retired"]]);
   });
 });
 
@@ -703,5 +727,58 @@ describe("激活时带上看过的内容哈希", () => {
     assert.equal(again.switched, true);
     assert.equal("alreadyActive" in again && again.alreadyActive, true);
     assert.deepEqual(h.tested.map((plan) => plan.protocolId), ["a"]);
+  });
+});
+
+describe("注册表：依赖候选预跑（决策 D173）", () => {
+  const depCall = () => makeStep("call", "protocol", { body: { kind: "protocol", call: { id: "base" }, renderArgs: () => ({}) } });
+
+  test("依赖方在候选版本上验收失败时阻止切换，通过后放行", async () => {
+    const calls: Array<[string, string, unknown?]> = [];
+    let failDep = false;
+    const h = harness({
+      runTests: async (plan) => {
+        const ok = !(failDep && plan.protocolId === "dep");
+        return { ok, results: [{ name: "默认用例", ok }] };
+      },
+      catalog: {
+        setCandidate: (serviceId, plan, version) => void calls.push(["set", serviceId, version]),
+        clearCandidate: (serviceId) => void calls.push(["clear", serviceId]),
+      },
+    });
+    // base v1 生效
+    h.compiler.add(xmlOf("base", "1"), { plan: makePlan({ protocolId: "base", inputs: [months()], outputs: [items()], expose: [api("/v1/base")] }) });
+    await h.registry.save({ xml: xmlOf("base", "1"), actor: ALICE });
+    await h.registry.activate("base", 1, ALICE);
+    // dep v1 生效，依赖 base（protocol 步骤）
+    h.compiler.add(xmlOf("dep", "1"), { plan: makePlan({ protocolId: "dep", inputs: [months()], nodes: [depCall()], outputs: [items()], expose: [api("/v1/dep")] }) });
+    await h.registry.save({ xml: xmlOf("dep", "1"), actor: ALICE });
+    await h.registry.activate("dep", 1, ALICE);
+    // base v2 兼容升级，但 dep 在候选版本上验收失败
+    const base2 = makePlan({ protocolId: "base", inputs: [months()], nodes: [makeStep("rows"), makeStep("extra", "expr")], outputs: [items()], expose: [api("/v1/base")] });
+    h.compiler.add(xmlOf("base", "2"), { plan: base2 });
+    await h.registry.save({ xml: xmlOf("base", "2"), actor: ALICE });
+    failDep = true;
+    await expectDspError(() => h.registry.activate("base", 2, ALICE), "SEMANTIC", /依赖候选预跑未通过/);
+    assert.equal((await h.registry.get("base"))?.activeVersion, 1);
+    assert.ok(calls.some((call) => call[0] === "set" && call[1] === "base" && call[2] === 2), "候选覆盖被设置");
+    assert.ok(calls.some((call) => call[0] === "clear" && call[1] === "base"), "候选覆盖被清除");
+    // 依赖方恢复后切换成功
+    failDep = false;
+    const result = await h.registry.activate("base", 2, ALICE);
+    assert.equal(result.switched, true);
+    assert.equal((await h.registry.get("base"))?.activeVersion, 2);
+  });
+
+  test("没有依赖方时不设置候选覆盖", async () => {
+    const calls: string[] = [];
+    const h = harness({
+      catalog: {
+        setCandidate: (serviceId) => void calls.push(`set:${serviceId}`),
+        clearCandidate: (serviceId) => void calls.push(`clear:${serviceId}`),
+      },
+    });
+    await activateA1(h);
+    assert.deepEqual(calls, []);
   });
 });

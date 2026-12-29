@@ -379,7 +379,8 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
       inputs: lastOk.inputs,
       label: `调试固化：${Object.keys(lastOk.inputs).length === 0 ? "默认入参" : Object.entries(lastOk.inputs).map(([key, value]) => `${key}=${value}`).join("，")}`,
       ...(tabular ? { rowsMin: 1, rowsMax: Math.max(1, sample.rowCount) } : {}),
-      ...(tabular && sample.rowCount === 1 && sample.columns[0] !== undefined ? { field: sample.columns[0].name, equals: String(sample.rows[0]?.[0] ?? "") } : {}),
+      // 关键值断言（决策 D171）：单行表格把全部列取值固化下来，公式改了数值就变，激活时必失败
+      ...(tabular && sample.rowCount === 1 ? { values: sample.columns.map((column, i) => ({ field: column.name, equals: String(sample.rows[0]?.[i] ?? "") })) } : {}),
     };
     const note = understood.length > 0 ? `由对话生成：${[...new Set(understood)].slice(0, 4).join("，")}` : `由对话生成：${preview?.name ?? ""}`;
     try {

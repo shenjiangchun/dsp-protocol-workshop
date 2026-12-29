@@ -45,14 +45,14 @@
     <output name="file" from="workbook.out" as="download" filename="各大区销售汇总.xlsx" ttl="7d"/>
   </outputs>
 
+  <expose>
+    <api method="GET" path="/v1/sales/region-summary.xlsx" rate="30/min" returns="file"/>
+  </expose>
+
   <tests>
     <case name="default-inputs" label="默认入参：能渲染出 Excel 工作簿文件">
       <expect from="workbook.out" field="media" equals="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/>
     </case>
   </tests>
-
-  <expose>
-    <api method="GET" path="/v1/sales/region-summary.xlsx" rate="30/min" returns="file"/>
-  </expose>
 
 </protocol>

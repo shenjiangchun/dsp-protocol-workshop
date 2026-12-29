@@ -61,7 +61,7 @@ DSP_LLM_STYLE=sql npm run demo -- ../application-local.yml   # 对照组：让�
 | 文件入参、产物库 | **真的**：上传接口、本机解析器认 CSV/TSV/JSON/文本；产物库在内存或目录（`DSP_ARTIFACT_DIR`） |
 | 模型网关 | **真的**：三种线路、主备切换，对着真实网关验过连通 |
 
-本次交付前在本机做了几层验证，结论与证据都在 `verify/`：`node --test` 全量 2043 项（`npm run test:parts` 按七个部分分别计数；`verify/验证报告.md` 是已验证与未验证的清单）；`verify/http-check.mjs` 对刚启动的实例重放接口检查，`verify/http-check-extra.ts` 再补匿名、限流、文件交付与上传；`verify/load.ts` 压测，`verify/multi-node.ts` 两个真实进程共用一个库验证定时只执行一次，`verify/mcp-sdk-check.mjs` 用官方 `@modelcontextprotocol/sdk` 的客户端连 `/mcp`；浏览器走查 `verify/walkthrough-server.mts` 起服务（配一个按脚本回答的智能体替身，离线也能走到“相似服务提示”），无头 Edge 走 12 项（登录、列表、相似提示、下次触发、口径指纹、选文件、监控 30/90 天、手机宽度四个页面不横向滚动），报告在 `verify/walkthrough-report.txt`，截图在 `verify/shots/walk-v22/`。
+本次交付前在本机做了几层验证，结论与证据都在 `verify/`：`node --test` 全量 2064 项（`npm run test:parts` 按七个部分分别计数；`verify/验证报告.md` 是已验证与未验证的清单）；`verify/http-check.mjs` 对刚启动的实例重放接口检查，`verify/http-check-extra.ts` 再补匿名、限流、文件交付与上传；`verify/load.ts` 压测，`verify/multi-node.ts` 两个真实进程共用一个库验证定时只执行一次，`verify/mcp-sdk-check.mjs` 用官方 `@modelcontextprotocol/sdk` 的客户端连 `/mcp`；浏览器走查 `verify/walkthrough-server.mts` 起服务（配一个按脚本回答的智能体替身，离线也能走到“相似服务提示”），无头 Edge 走 12 项（登录、列表、相似提示、下次触发、口径指纹、选文件、监控 30/90 天、手机宽度四个页面不横向滚动），报告在 `verify/walkthrough-report.txt`，截图在 `verify/shots/walk-v22/`。
 
 交付前的整体验收是 `npm run verify:acceptance`（`verify/acceptance.mjs`）：对一个接了 MySQL、产物目录、内核账本与真实模型的实例，无头 Edge 以真实用户的操作方式把 13 节 138 项从头走一遍（登录与会话、服务列表、详情、定时、文件入参、用真实模型新建 37 项、升级回退禁用 17 项、第二人规则与权限、监控、接口直连、窄屏、页面健康），停实例再起一次之后核对数据、定时与下载链接都还在；`npm run verify:report -- --out <路径>` 把逐项结果整理成验收清单。
 

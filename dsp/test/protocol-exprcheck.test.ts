@@ -158,3 +158,60 @@ describe("表达式与模板的编译期检查", () => {
     });
   });
 });
+
+describe("行字段表达式收紧（决策 D172）", () => {
+  const deriveXml = (expr: string, query = true): string => `
+<protocol xmlns="urn:dsp:protocol:2" id="demo.region.summary">
+  <meta name="演示"/>
+  <inputs><param name="months" type="integer" default="6" range="1,24"/></inputs>
+  <flow>
+    <step id="sales" tool="sql" datasource="dw">
+      ${query ? `<query><from table="dws_sales_region_monthly"/><dim name="region_code"/><agg func="sum" name="sales_amt"/><agg func="sum" name="target_amt"/></query>` : `<sql><![CDATA[SELECT region_code, sales_amt, target_amt FROM dws_sales_region_monthly]]></sql>`}
+    </step>
+    <step id="calc" tool="formula" from="sales">
+      <derive name="attainment"><![CDATA[ sales_amt / target_amt ]]></derive>
+      <derive name="bad"><![CDATA[ ${expr} ]]></derive>
+    </step>
+  </flow>
+  <outputs><output name="items" from="calc"/></outputs>
+</protocol>`;
+
+  test("声明式查询的列集已知：拼错的列名被拒并提示相近列名", () => {
+    const issues = checkExpressions(docOf(deriveXml("targte_amt * 2")));
+    const bad = issues.find((issue) => /bad|derive/.test(issue.message) || /targte_amt/.test(issue.message));
+    assert.ok(bad !== undefined, "应报出拼错列名的问题");
+    assert.match(bad.message, /没有的名字|targte_amt/);
+    assert.match(String(bad.hint), /target_amt/, "提示里应给出相近列名");
+  });
+
+  test("列集已知时引用不存在的列被拒", () => {
+    const issues = checkExpressions(docOf(deriveXml("total_amount / target_amt")));
+    assert.ok(issues.some((issue) => /total_amount/.test(issue.message)), "total_amount 不在已知列里，应报错");
+  });
+
+  test("手写 SQL 列集不可知：保持放行", () => {
+    const issues = checkExpressions(docOf(deriveXml("targte_amt * 2", false)));
+    assert.deepEqual(issues, []);
+  });
+
+  test("产物声明了 fields 时按声明列核对", () => {
+    const xml = `
+<protocol xmlns="urn:dsp:protocol:2" id="demo.region.summary">
+  <meta name="演示"/>
+  <inputs/>
+  <flow>
+    <step id="fetch" tool="sql" datasource="dw"><sql><![CDATA[SELECT * FROM t]]></sql>
+      <out name="rows" fields="amount:decimal,region:string"/>
+    </step>
+    <step id="calc" tool="formula" from="fetch">
+      <derive name="x"><![CDATA[ amout + 1 ]]></derive>
+    </step>
+  </flow>
+  <outputs><output name="items" from="calc"/></outputs>
+</protocol>`;
+    const issues = checkExpressions(docOf(xml));
+    const bad = issues.find((issue) => /amout/.test(issue.message));
+    assert.ok(bad !== undefined, "amout 不在声明列里，应报错");
+    assert.match(String(bad.hint), /amount/);
+  });
+});

@@ -45,14 +45,14 @@
     <output name="chart" from="chart.out" as="content"/>
   </outputs>
 
+  <expose>
+    <api method="GET" path="/v1/sales/region-summary/trend.png" rate="60/min" returns="chart"/>
+  </expose>
+
   <tests>
     <case name="default-inputs" label="默认入参：能渲染出 PNG 图片文件">
       <expect from="chart.out" field="media" equals="image/png"/>
     </case>
   </tests>
-
-  <expose>
-    <api method="GET" path="/v1/sales/region-summary/trend.png" rate="60/min" returns="chart"/>
-  </expose>
 
 </protocol>

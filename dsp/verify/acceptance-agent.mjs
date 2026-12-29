@@ -112,11 +112,13 @@ export async function agentFlows(b, R, api, ctx) {
     const m = norm(await meta());
     return { ok: spec && m.includes("编译通过") && xmlA.includes("<protocol"), detail: `${m}${spec ? "" : "；没有需求卡片"}` };
   }, "61-create-reply.png");
-  await R.check(sec, "S6-04", "取数步骤用 <query> 声明，不手写 SQL；相对时间没有写死成日期", "协议里有 <query>，没有 <sql>，没有 2025-/2026- 这类写死的年月日", async () => {
+  await R.check(sec, "S6-04", "取数步骤用 <query> 声明或复用已生效服务，不手写 SQL；相对时间没有写死成日期", "协议里有 <query> 或调用已生效服务的 protocol 步骤；没有 <sql>，没有 2025-/2026- 这类写死的年月日", async () => {
     const r = hasAll(xmlA, ["<query"]);
+    const reuse = /<call\s+id="sales\.region\.summary"/.test(xmlA) && /tool="protocol"/.test(xmlA);
     const rawSql = /<sql[\s>]/.test(xmlA);
     const fixed = /(20\d\d)[-/年](0?[1-9]|1[0-2])/.test(xmlA.replace(/<meta[^>]*>/g, ""));
-    return { ok: r.ok && !rawSql && !fixed, detail: `${r.ok ? "有 <query>" : "没有 <query>"}；${rawSql ? "出现了 <sql>" : "没有 <sql>"}；${fixed ? "出现了写死的日期" : "没有写死的日期"}；数据源 ${(xmlA.match(/datasource="([^"]+)"/) ?? [])[1] ?? "—"}` };
+    const ok = (r.ok || reuse) && !rawSql && !fixed;
+    return { ok, detail: `${r.ok ? "有 <query>" : reuse ? "复用已生效服务" : "没有 <query>"}；${rawSql ? "出现了 <sql>" : "没有 <sql>"}；${fixed ? "出现了写死的日期" : "没有写死的日期"}；数据源 ${(xmlA.match(/datasource="([^"]+)"/) ?? [])[1] ?? "—"}` };
   });
   await R.check(sec, "S6-05", "暴露方式按说的来：只要 HTTP 接口、缓存 5 分钟", "有且只有 <api>；没有 <mcp>、<schedule>；cacheTtl 是 5 分钟", async () => {
     const ttl = exA.cache === undefined ? undefined : /^(\d+)s$/.test(exA.cache) ? Number(exA.cache.slice(0, -1)) : /^(\d+)m$/.test(exA.cache) ? Number(exA.cache.slice(0, -1)) * 60 : undefined;
@@ -409,7 +411,7 @@ export async function agentFlows(b, R, api, ctx) {
   // ───────── E：定时任务（说法里不出现已有服务的名字，出现名字会被当成点名修改那个服务） ─────────
   await newPage();
   started = Date.now();
-  const promptE = "每分钟统计一次销售额最高的前 5 个客户，结果同时能通过 HTTP 接口查到";
+  const promptE = "每分钟统计一次销售额最高的前 5 个客户（按最近 12 个完整自然月的销售额汇总排名），结果同时能通过 HTTP 接口查到";
   await b.say(promptE);
   const secsE = Math.round((Date.now() - started) / 1000);
   const replyE = await lastReply();

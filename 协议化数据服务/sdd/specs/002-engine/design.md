@@ -153,3 +153,9 @@ sql 工具向上游请求 `maxRows + 1` 行（不超过平台上限）。返回�
 - sql 步骤的执行顺序仍是 渲染 → 权限（authorizeSql 重写 / 表级 check）→ 查询 → 截断判断；权限拒绝即不执行（fail-closed）。
 - 截断判断的上限取 步骤声明、平台上限与数据源上限（`datasourceMaxRows`）三者的最小值；适配器回传的 `truncated` 标记优先于启发式。
 - 宿主前缀（`DSP_BASE_PATH`）只影响网关交付与控制台路由，不进引擎。
+
+## 2.9 评审整改设计（2026-12-29，D168/D170/D173）
+
+- **D168 写替身**：`ExecutionRequest` 加可选 `stubWrites`；执行器看到它时把 `ports.http` 换成记录替身——effect 为 write 的请求记下 method/url/body 并返回成功，绝不外发。`acceptance.ts` 固定 `allowWrites:false + stubWrites:true`；记录进 trace（可选字段 `stubbedWrites`），验收测试可用计数端口断言真实发送为 0。
+- **D170 回退**：`ServiceRecord` 加可选 `activeBefore`（切换时由 switch 写入）。`rollback` 目标 = activeBefore：存在、兼容且验收通过才切换；不可用时报错并列候选（旧数据没有 activeBefore 时按旧逻辑往下找，保证兼容迁移）。
+- **D173 候选预跑**：`PlanCatalog` 加 `setCandidate(serviceId, plan)`/`clearCandidate`——lookup 对「跟随生效版本」的引用（没给版本号、别名是 stable/缺省）返回候选计划。`activate` 在切换前：对启用的直接依赖方逐个 setCandidate → 跑其验收 → clearCandidate；任一失败则中止激活，报依赖链与失败步骤。固定版本引用不参与。

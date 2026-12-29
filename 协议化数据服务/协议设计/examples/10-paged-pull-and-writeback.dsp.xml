@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- 场景十：分页拉取与回写。repeat 反复调用订单接口，轮次是 i，直到对方说没有下一页；
      每一轮的返回值用 formula 展开并汇总；用 expr 拼出对方要求的报文；再写回对方系统。
-     写操作必须声明 effect="write"：含写操作的版本不能激活，也不能注册为 MCP 工具。 -->
+     写操作必须声明 effect="write"：含写操作的版本须第二人激活，也不能注册为 MCP 工具（决策 D131、D168）。 -->
 <protocol xmlns="urn:dsp:protocol:2" id="erp.orders.daily">
 
   <meta name="订单日汇总回写" description="分页拉取 ERP 当日订单，按大区汇总后回写到 ERP 的报表接口" tags="订单,集成"/>

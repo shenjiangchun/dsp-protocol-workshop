@@ -15,10 +15,10 @@ const PARTS = [
   ["协议", ["xml", "protocol-", "query."]],
   ["表达式模板与 formula", ["expr-", "template-", "formula-"]],
   ["引擎", ["engine-"]],
-  ["工具", ["tool-", "tools-registry"]],
-  ["运行期", ["registry", "gateway", "monitor", "cron", "adapters-http-server", "e2e-json-api", "file-input", "mcp-stream", "demo-sql", "table.", "smoke", "index."]],
-  ["控制台与智能体", ["console-", "model-agent", "model-prompt"]],
-  ["对接层", ["platform", "architecture", "http-client", "model-gateway", "mysql-store"]],
+  ["工具", ["tool-", "tools-registry", "render-", "sandbox"]],
+  ["运行期", ["registry", "gateway", "monitor", "cron", "adapters-http-server", "e2e-json-api", "file-input", "mcp-stream", "demo-sql", "table.", "smoke", "index.", "async-jobs", "event-trigger", "notify-signing", "plan-catalog", "acceptance-write-isolation", "streaming"]],
+  ["控制台与智能体", ["console-", "model-agent", "model-prompt", "fix-case", "retrieval-clarify"]],
+  ["对接层", ["platform", "architecture", "http-client", "model-gateway", "mysql-store", "config-loading", "integration-contract"]],
 ];
 
 const files = readdirSync(testDir).filter((name) => name.endsWith(".test.ts")).sort();

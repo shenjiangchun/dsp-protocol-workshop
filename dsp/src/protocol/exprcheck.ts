@@ -2,8 +2,8 @@
 //
 // 作用域里的根名字（设计 001）：
 //   inputs、ctx；from 里引用到的步骤名（根名字）；in 声明的名字；循环里的 item 与 i（repeat 只有 i）。
-// 行内表达式（formula 的 filter、derive 的逐行表达式）还能引用当前行的列名。列名要到运行时才知道，
-// 所以行内表达式不核对名字，只检查语法与函数。
+// 行内表达式（formula 的 filter、derive 的逐行表达式）还能引用当前行的列名。输入列集可知时按列名严格核对
+// （拼错报错并提示相近列名，决策 D172）；列集不可知（动态 SQL、http、script）保持放行，拿到结构后再校验。
 // 模板（render、http 的参数与头、llm 的提示词、protocol 的实参）走模板模块，按目标转义。SQL 模板见 sql.ts。
 
 import type { Issue } from "../core/errors.ts";
@@ -59,6 +59,52 @@ export function compileTextTemplate(source: string, target: TemplateTarget, wher
     return { fn: compileTemplate(source, { target, allowedNames }), issues: [] };
   } catch (error) {
     return { issues: [compileIssue(error, "TEMPLATE_COMPILE", what, where)] };
+  }
+}
+
+/** 编辑距离（决策 D172 用）：拼错的列名与相近列名之间距离不超过 2。 */
+function editDistance(a: string, b: string): number {
+  const row: number[] = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0] ?? 0;
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const corner = prev;
+      prev = row[j] ?? 0;
+      row[j] = Math.min((row[j] ?? 0) + 1, (row[j - 1] ?? 0) + 1, corner + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return row[b.length] ?? 0;
+}
+
+const nearColumns = (name: string, columns: ReadonlySet<string>): string[] =>
+  [...columns].filter((column) => editDistance(name, column) <= 2).slice(0, 3);
+
+/**
+ * 编译一段行内表达式（formula 的 filter、derive 的逐行表达式，决策 D172）：
+ * 输入列集可知时按列名严格核对引用，拼错报错并提示相近列名；
+ * 列集不可知（动态 SQL、http、script 等）保持放行——拿到真实表结构后再校验。
+ */
+export function compileRowExpression(source: string, names: ReadonlySet<string>, columns: ReadonlySet<string> | undefined, where: IssueAt, what: string): ExprCheck {
+  if (columns === undefined) return compileExpression(source, { names, rowFields: true }, where, what);
+  const allowed = new Set([...names, ...columns]);
+  try {
+    const fn = compileExpr(source, { allowedNames: allowed });
+    return { fn, issues: [] };
+  } catch (error) {
+    const issue = compileIssue(error, "EXPR_COMPILE", what, where);
+    const unknown: string[] = [];
+    try {
+      for (const path of memberPaths(source)) {
+        const root = path.split(".")[0] ?? "";
+        if (root !== "" && !names.has(root) && !columns.has(root) && !unknown.includes(root)) unknown.push(root);
+      }
+    } catch {
+      // 语法错误时编译错误已报，这里不用补提示
+    }
+    const hints = unknown.flatMap((name) => nearColumns(name, columns).map((column) => `${name}→${column}`));
+    if (hints.length > 0) issue.hint = `${issue.hint}；相近的列名：${hints.join("、")}`;
+    return { issues: [issue] };
   }
 }
 
@@ -250,15 +296,18 @@ export function inputRefIssues(source: string, declared: readonly string[], wher
   return issues;
 }
 
-/** 检查一个步骤里的表达式与模板：能否编译、名字在不在作用域内、引用的入参有没有声明。 */
-function checkStep(step: StepNode, entry: StepEntry, declared: readonly string[]): Issue[] {
+/** 检查一个步骤里的表达式与模板：能否编译、名字在不在作用域内、引用的入参有没有声明。columns 是输入列集（决策 D172），undefined 表示不可知。 */
+function checkStep(step: StepNode, entry: StepEntry, declared: readonly string[], columns: ReadonlySet<string> | undefined): Issue[] {
   const issues: Issue[] = [];
   const scope = stepScope(step, entry);
-  const row: ScopeNames = { names: scope.names, rowFields: true };
   const at = (node: { path: string; line: number }): IssueAt => ({ path: node.path, line: node.line, stepId: step.id });
   const body: StepBody = step.body;
   const check = (source: string, names: ScopeNames, node: { path: string; line: number }, what: string): void => {
     issues.push(...compileExpression(source, names, at(node), what).issues);
+    issues.push(...inputRefIssues(source, declared, at(node)));
+  };
+  const row = (source: string, node: { path: string; line: number }, what: string): void => {
+    issues.push(...compileRowExpression(source, scope.names, columns, at(node), what).issues);
     issues.push(...inputRefIssues(source, declared, at(node)));
   };
   const template = (source: string, node: { path: string; line: number }, what: string, target: TemplateTarget = "none"): void => {
@@ -268,8 +317,8 @@ function checkStep(step: StepNode, entry: StepEntry, declared: readonly string[]
 
   if (body.kind === "formula") {
     for (const op of body.ops) {
-      if (op.op === "filter") check(op.where, row, op, "filter 的条件");
-      else if (op.op === "derive" && op.func === undefined) check(op.expr, row, op, "derive 的表达式");
+      if (op.op === "filter") row(op.where, op, "filter 的条件");
+      else if (op.op === "derive" && op.func === undefined) row(op.expr, op, "derive 的表达式");
     }
   } else if (body.kind === "expr") {
     check(body.expr, scope, body, "expr 步骤的表达式");
@@ -301,6 +350,67 @@ export function checkExpressions(doc: ProtocolDoc): Issue[] {
   const issues: Issue[] = [];
   let count = 0;
   const at = (node: { path: string; line: number }, stepId?: string): IssueAt => ({ path: node.path, line: node.line, stepId });
+  // 输入列集（决策 D172）：声明字段 ∪ 声明式查询的列 ∪ formula 派生名，逐级推断；任一上游不可知就放行。
+  const byId = new Map<string, StepNode>();
+  for (const entry of entries) byId.set(entry.step.id, entry.step);
+  const declaredColumns = (step: StepNode): ReadonlySet<string> | undefined => {
+    let all: Set<string> | undefined;
+    for (const out of step.outs) {
+      if (out.fields === undefined || out.fields.trim() === "") continue;
+      for (const part of out.fields.split(",")) {
+        const name = part.trim().split(":")[0];
+        if (name !== undefined && name !== "") (all ??= new Set()).add(name);
+      }
+    }
+    return all;
+  };
+  const columnMemo = new Map<string, ReadonlySet<string> | undefined>();
+  const computing = new Set<string>();
+  const columnsOf = (step: StepNode): ReadonlySet<string> | undefined => {
+    if (columnMemo.has(step.id)) return columnMemo.get(step.id);
+    if (computing.has(step.id)) return undefined;
+    computing.add(step.id);
+    let result: ReadonlySet<string> | undefined;
+    const body = step.body;
+    const declaredCols = declaredColumns(step);
+    if (body.kind === "sql") {
+      if (body.query !== undefined) {
+        const fromQuery = new Set(body.query.columns.map((column) => column.name));
+        result = declaredCols === undefined ? fromQuery : new Set([...fromQuery, ...declaredCols]);
+      } else {
+        result = declaredCols;
+      }
+    } else if (body.kind === "formula") {
+      const input = new Set<string>();
+      let unknown = false;
+      for (const ref of step.from) {
+        if (ref.startsWith("inputs.")) continue;
+        const other = byId.get(refHead(ref));
+        const cols = other === undefined ? undefined : columnsOf(other);
+        if (cols === undefined) {
+          unknown = true;
+          break;
+        }
+        for (const column of cols) input.add(column);
+      }
+      if (unknown) {
+        result = declaredCols;
+      } else {
+        for (const op of body.ops) {
+          if (op.op === "derive") input.add(op.name);
+          else if (op.op === "select") for (const col of op.cols) input.add(col.as ?? col.name);
+          else if (op.op === "aggregate") for (const col of op.columns) input.add(col.as);
+        }
+        if (declaredCols !== undefined) for (const column of declaredCols) input.add(column);
+        result = input;
+      }
+    } else {
+      result = declaredCols;
+    }
+    computing.delete(step.id);
+    columnMemo.set(step.id, result);
+    return result;
+  };
   /** 控制结构的条件：编译、核对名字、核对入参。 */
   const condition = (source: string, names: ScopeNames, where: IssueAt, what: string): void => {
     issues.push(...compileExpression(source, names, where, what).issues);
@@ -310,7 +420,7 @@ export function checkExpressions(doc: ProtocolDoc): Issue[] {
   const visit = (nodes: FlowNode[], chain: object[]): void => {
     for (const node of nodes) {
       if (node.kind === "step") {
-        issues.push(...checkStep(node, { step: node, index: count, chain: [...chain] }, declared));
+        issues.push(...checkStep(node, { step: node, index: count, chain: [...chain] }, declared, columnsOf(node)));
         count += 1;
       } else if (node.kind === "choose") {
         const outer = [...chain, node];

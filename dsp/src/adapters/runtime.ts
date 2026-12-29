@@ -25,6 +25,7 @@ import type { CallQuery, MonitorStore, Recorder } from "../monitor/types.ts";
 import { collectStats } from "../monitor/collect.ts";
 import type { StatsQuery, StatsResult } from "../monitor/stats.ts";
 import type { ArtifactStore, Authenticator, CachePort, JobStore, RateLimiter, SchedulerPort, ToolPorts } from "../platform/ports.ts";
+import type { OutboundRequest, OutboundResponse } from "../platform/ports.ts";
 import type { ProtocolRunInfo } from "../engine/call.ts";
 import type { Plan } from "../protocol/plan.ts";
 import { Registry } from "../registry/registry.ts";
@@ -213,15 +214,38 @@ function nestedRecord(req: ExecutionRequest, info: ProtocolRunInfo): CallRecord 
   return record;
 }
 
+/**
+ * 写替身（决策 D168）：stubWrites 打开时，effect 为 write 的出站请求记下而不外发，返回一个成功响应。
+ * 读请求原样走真实端口。保证验收、回退验证等流程的真实提交恒为 0。
+ */
+function withWriteStub(ports: ToolPorts, records: Array<{ method: string; url: string; body?: string }>): ToolPorts {
+  const http = ports.http;
+  if (http === undefined) return ports;
+  return {
+    ...ports,
+    http: {
+      send: async (req: OutboundRequest): Promise<OutboundResponse> => {
+        if (req.effect === "write") {
+          records.push({ method: req.method, url: req.url, ...(req.body === undefined ? {} : { body: req.body.text }) });
+          return { status: 200, headers: { "content-type": "application/json" }, body: "{}" };
+        }
+        return await http.send(req);
+      },
+    },
+  };
+}
+
 /** 执行器：刷新计划快照 → 引擎运行 → 产物按引用名重新索引 → 嵌在产物里的文件登记给本次的调用者。 */
 export function createExecutor(parts: ExecutorParts): Executor {
   return async (req: ExecutionRequest): Promise<ExecutionResult> => {
     await parts.catalog.refresh();
+    const stubbed: Array<{ method: string; url: string; body?: string }> = [];
+    const runPorts = req.stubWrites === true ? withWriteStub(parts.ports, stubbed) : parts.ports;
     const result = await execute({
       plan: req.plan,
       tools: parts.tools,
       expression: EXPRESSION,
-      ports: parts.ports,
+      ports: runPorts,
       inputs: req.inputs,
       principal: req.principal,
       trigger: req.trigger,
@@ -245,7 +269,8 @@ export function createExecutor(parts: ExecutorParts): Executor {
       const ownerId = ownerIdOf(req.principal);
       for (const ref of found) parts.registerFile(ref, ownerId, parts.downloadTtlMs, parts.now());
     }
-    return { outputs, stepMeta: result.stepMeta, trace: result.trace };
+    const trace = stubbed.length === 0 ? result.trace : { ...result.trace, stubbedWrites: stubbed };
+    return { outputs, stepMeta: result.stepMeta, trace };
   };
 }
 
@@ -277,16 +302,18 @@ export function createRuntime(options: RuntimeOptions): Runtime {
   // 所以都用闭包接线，等全部建好之后再对外使用。
   let registry: Registry;
   let gateway: Gateway;
+  // 候选覆盖（决策 D173）要同时交给执行器与注册表，先建好再分别接线。
+  const catalog = createPlanCatalog({
+    listServices: () => registry.listServices(),
+    listVersions: (serviceId) => registry.listVersions(serviceId),
+  });
   const executor = createExecutor({
     tools,
     ports: toolPorts,
     policy,
     now,
     downloadTtlMs,
-    catalog: createPlanCatalog({
-      listServices: () => registry.listServices(),
-      listVersions: (serviceId) => registry.listVersions(serviceId),
-    }),
+    catalog,
     registerFile: (ref, ownerId, ttlMs, at) => {
       gateway.files.register(ref, ownerId, ttlMs, at);
     },
@@ -309,6 +336,8 @@ export function createRuntime(options: RuntimeOptions): Runtime {
     audit: ports.recorder,
     sandboxVerified: policy.sandboxVerified,
     schedule: { port: ports.scheduler, buildJob: scheduler.buildJob },
+    // 依赖候选预跑（决策 D173）：注册表把候选版本临时指给跟随生效版本的引用。
+    catalog,
   });
   gateway = new Gateway({
     registry,

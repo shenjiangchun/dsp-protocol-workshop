@@ -32,17 +32,15 @@ export function usersOf(accounts: Accounts): ConsoleUser[] {
 
 // ───────────── 服务 ─────────────
 
-/** 跑一次调试，把结果固化成用例：行数；只有一行时再固化第一列的取值（equals 要求每一行都相等）。 */
+/** 跑一次调试，把结果固化成用例：行数；只有一行时把全部列的取值固化下来（决策 D171），公式改了数值就变，用例必失败。 */
 async function fixedFrom(state: ConsoleState, xml: string, inputs: Record<string, unknown>, label: string): Promise<FixedCase> {
   const result = await state.runtime.runDebug({ xml, inputs, principal: { kind: "caller", caller: { id: OWNER.id, roles: [], isAdmin: true, credentials: {} } } });
   const product = Object.values(result.outputs)[0];
   const table = product !== undefined && typeof product.value === "object" && product.value !== null && "rows" in product.value ? (product.value as { rows: Record<string, unknown>[]; columns: Array<{ name: string }> }) : undefined;
   const first = table?.rows[0];
-  const column = table?.columns[0]?.name;
   const fixed: FixedCase = { inputs, label, rowsMin: 1, rowsMax: Math.max(1, table?.rows.length ?? 1) };
-  if (table?.rows.length === 1 && first !== undefined && column !== undefined) {
-    fixed.field = column;
-    fixed.equals = String(first[column]);
+  if (table?.rows.length === 1 && first !== undefined) {
+    fixed.values = table.columns.map((column) => ({ field: column.name, equals: String(first[column.name]) }));
   }
   return fixed;
 }

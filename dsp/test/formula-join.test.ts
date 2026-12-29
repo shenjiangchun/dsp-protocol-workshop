@@ -298,3 +298,74 @@ describe("join: 不可变性", () => {
     assert.notEqual(result.columns[0], orders.columns[0]);
   });
 });
+
+describe("join: 关联基数（决策 D176）", () => {
+  const dupCustomers = tableFromRows([
+    { customerId: 10, name: "甲", amount: 999 },
+    { customerId: 10, name: "甲2", amount: 888 },
+    { customerId: 20, name: "乙", amount: 100 },
+  ]);
+
+  test("声明 many-to-one：右表键重复报错并列出键值", () => {
+    const err = expectFormulaError(() =>
+      runJoin(orders, { op: "join", with: dupCustomers, as: "c", on: ["customerId"], kind: "inner", cardinality: "many-to-one" }, evalExpr, noBase),
+      "join",
+      /右表键不唯一/,
+    );
+    assert.match(err.message, /customerId=10（2 行）/);
+  });
+
+  test("声明 one-to-one：右表键重复同样报错", () => {
+    assert.throws(() =>
+      runJoin(orders, { op: "join", with: dupCustomers, as: "c", on: ["customerId"], kind: "inner", cardinality: "one-to-one" }, evalExpr, noBase),
+    );
+  });
+
+  test("不声明或声明 one-to-many：重复键按多条匹配展开（老行为）", () => {
+    const result = runJoin(orders, { op: "join", with: dupCustomers, as: "c", on: ["customerId"], kind: "inner" }, evalExpr, noBase);
+    assert.equal(result.rows.length, 3, "customerId=10 的两条右行都匹配");
+    const declared = runJoin(orders, { op: "join", with: dupCustomers, as: "c", on: ["customerId"], kind: "inner", cardinality: "one-to-many" }, evalExpr, noBase);
+    assert.equal(declared.rows.length, 3);
+  });
+
+  test("声明 many-to-one：右表键确实唯一时正常关联", () => {
+    const result = runJoin(orders, { op: "join", with: customers, as: "c", on: ["customerId"], kind: "left", cardinality: "many-to-one" }, evalExpr, noBase);
+    deepEqual(result.rows, [...matchedRows, ...unmatchedLeftRows]);
+  });
+});
+
+describe("join: 协议的 cardinality 声明进计划（决策 D176）", () => {
+  test("load + compile 把 cardinality 带进计划", async () => {
+    const { loadProtocol } = await import("../src/protocol/load.ts");
+    const { compileProtocol } = await import("../src/protocol/compile.ts");
+    const { sampleEnv } = await import("./protocol-fixtures.ts");
+    const xml = `<protocol xmlns="urn:dsp:protocol:2" id="demo.join.card">
+  <meta name="基数演示"/>
+  <inputs/>
+  <flow>
+    <step id="a" tool="expr"><expr><![CDATA[ [ { k: "x", v: 1 } ] ]]></expr></step>
+    <step id="b" tool="expr"><expr><![CDATA[ [ { k: "x", v: 2 } ] ]]></expr></step>
+    <step id="c" tool="formula" from="a,b">
+      <join left="a" right="b" on="k" type="left" cardinality="many-to-one"/>
+    </step>
+  </flow>
+  <outputs><output name="items" from="c"/></outputs>
+</protocol>`;
+    const loaded = loadProtocol(xml);
+    assert.deepEqual(loaded.errors, []);
+    const joinOp = loaded.doc?.flow[2];
+    assert.ok(joinOp !== undefined && joinOp.kind === "step");
+    const body = joinOp.body;
+    assert.ok(body.kind === "formula");
+    const op = body.ops[0];
+    assert.ok(op !== undefined && op.op === "join");
+    assert.equal(op.cardinality, "many-to-one");
+    const compiled = await compileProtocol(loaded.doc, sampleEnv());
+    const plan = compiled;
+    const planJoin = Object.values(plan.stepIndex).find((s) => s.id === "c")?.body;
+    assert.ok(planJoin !== undefined && planJoin.kind === "formula");
+    const planOp = planJoin.ops.find((o) => o.op === "join");
+    assert.ok(planOp !== undefined && planOp.op === "join");
+    assert.equal(planOp.cardinality, "many-to-one");
+  });
+});

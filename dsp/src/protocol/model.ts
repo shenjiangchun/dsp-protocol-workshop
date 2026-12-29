@@ -40,6 +40,8 @@ export type HttpMethod = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 export type Effect = "read" | "write";
 export type TruncatePolicy = "error" | "allow";
 export type JoinKind = "inner" | "left" | "outer";
+/** 关联基数（决策 D176）：one-to-one 与 many-to-one 的右表键必须唯一，重复键运行时报错。 */
+export type JoinCardinality = "one-to-one" | "many-to-one" | "one-to-many";
 export type WindowFunc = "lag" | "lead" | "rank" | "denseRank" | "rowNumber" | "share" | "runningSum";
 export type AggregateFunc = "sum" | "count" | "countDistinct" | "avg" | "min" | "max" | "first" | "last";
 export type PivotAgg = "sum" | "count" | "avg" | "min" | "max";
@@ -178,7 +180,7 @@ export type FormulaOpDecl =
       func?: WindowFunc; partitionBy?: string[]; orderBy?: SortKey[]; offset?: number;
       path: string; line: number;
     }
-  | { op: "join"; left: string; right: string; on: string[]; type: JoinKind; path: string; line: number }
+  | { op: "join"; left: string; right: string; on: string[]; type: JoinKind; cardinality?: JoinCardinality; path: string; line: number }
   | {
       op: "aggregate"; by: string[];
       /** 聚合的字段：只有 count 可以省略 field；orderBy 仅 first、last 使用。 */

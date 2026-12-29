@@ -246,7 +246,7 @@ function applyOp(call: ToolCall, op: FormulaOpPlan, current: Current, evaluator:
       }
       // 右表别名取引用名的第一段（步骤名）：两侧同名的右表列改名为 `步骤名.列名`。
       return fresh(
-        runJoin(left.table, { op: "join", with: right.table, as: firstSegment(op.right), on: op.on, kind: op.type }, evalExpr, call.scope),
+        runJoin(left.table, { op: "join", with: right.table, as: firstSegment(op.right), on: op.on, kind: op.type, cardinality: op.cardinality }, evalExpr, call.scope),
       );
     }
     case "union": {

@@ -106,7 +106,7 @@ describe("控制台：页面接口、MCP 入口与静态页面", () => {
       dependents: { serviceId: string }[]; versions: { version: number; state: string; note?: string }[]; gate: { canActivate: boolean }; xml: string;
     };
     assert.equal(detail.version, 2);
-    assert.deepEqual(detail.steps.map((step) => [step.key, step.id, step.tool, step.layer]), [["1", "monthly", "sql", "datasource"], ["2", "target", "sql", "datasource"], ["3", "summary", "formula", "memory"]]);
+    assert.deepEqual(detail.steps.map((step) => [step.key, step.id, step.tool, step.layer]), [["1", "monthly", "sql", "datasource"], ["2", "current", "formula", "memory"], ["3", "prior", "formula", "memory"], ["4", "base", "formula", "memory"], ["5", "target", "sql", "datasource"], ["6", "summary", "formula", "memory"]]);
     assert.deepEqual(detail.inputs.map((input) => input.name), ["months", "region"]);
     assert.deepEqual(detail.tests.map((test) => test.name), ["default-inputs", "east-6-months"]);
     assert.deepEqual(detail.dependents.map((dep) => dep.serviceId), ["sales.region.brief"]);

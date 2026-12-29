@@ -196,6 +196,12 @@
     </xs:restriction>
   </xs:simpleType>
 
+  <xs:simpleType name="JoinCardinalityType">
+    <xs:restriction base="xs:string">
+      <xs:enumeration value="one-to-one"/><xs:enumeration value="many-to-one"/><xs:enumeration value="one-to-many"/>
+    </xs:restriction>
+  </xs:simpleType>
+
   <xs:simpleType name="WindowFuncType">
     <xs:annotation><xs:documentation>窗口函数：往前、往后取值（配合 offset）；名次与连续名次；行号；分区占比；累计和。</xs:documentation></xs:annotation>
     <xs:restriction base="xs:string">
@@ -594,6 +600,7 @@
           <xs:attribute name="right" type="dsp:RefType" use="required"/>
           <xs:attribute name="on" type="dsp:ColListType" use="required"/>
           <xs:attribute name="type" type="dsp:JoinKindType" default="left"/>
+          <xs:attribute name="cardinality" type="dsp:JoinCardinalityType"/>
         </xs:complexType>
       </xs:element>
       <xs:element name="aggregate">

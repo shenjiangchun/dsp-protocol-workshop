@@ -104,3 +104,7 @@ src/adapters/start.ts   命令行入口（npm run demo）
 ## 5.14 评审整改设计（2026-12-29，D171）
 
 `FixedCase` 加 `values?: Array<{ field: string; equals: string }>`；`fixTestCase` 为每个值生成一条 `<expect field=… equals=…/>`。`seed.fixedFrom` 与页面 `create.ts` 的固化逻辑：单行表格 → values = 全部列（字符串化），不再只固化第一列。取值在固化时观测，同一实例内重跑必相等；数值公式被改动时用例失败，×12→×24 这类错误在激活前被拦下。
+
+## 5.16 评审整改第二弹设计（2026-12-30，D175/D177）
+
+`xml/canonical.ts` 的 canonicalXml：parseXml 后走节点树，纯空白文本节点丢弃、其余文本与属性值原样（属性顺序保守保留）；agent 的 sameProtocol 优先用它，解析失败退回整篇折叠。diff.ts 的 foldCode 按引号状态折叠：引号外的连续空白折成一个空格，引号内原样。汇总模板拆成 monthly/current/prior/base/summary 五步：current 与 prior 各自派生 pair_key（current 用 month，prior 用 dateFormat(addMonths(concat(month, "-01"), 12), "YYYY-MM")），base 按 region_code+pair_key 左连（many-to-one）——数据完整时与 lag 数值等价，缺月时不会错位。

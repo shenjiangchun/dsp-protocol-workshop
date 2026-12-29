@@ -139,7 +139,7 @@ function formulaBody(step: StepNode, body: StepBodyOf<"formula">, scope: ScopeNa
         return plan;
       }
       case "join":
-        return { op: "join", left: op.left, right: op.right, on: [...op.on], type: op.type };
+        return { op: "join", left: op.left, right: op.right, on: [...op.on], type: op.type, cardinality: op.cardinality };
       case "aggregate":
         return {
           op: "aggregate",

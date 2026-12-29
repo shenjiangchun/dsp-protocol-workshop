@@ -37,7 +37,7 @@ export const ATTRS: Readonly<Record<string, Readonly<Record<string, string>>>> =
   out: { name: "id!", type: "enum:table,json,text,file", media: "media", fields: "literal", source: "id" },
   col: { name: "id!", as: "id" },
   derive: { name: "id!", func: "enum:lag,lead,rank,denseRank,rowNumber,share,runningSum", partitionBy: "cols", orderBy: "sort", offset: "int:0" },
-  join: { left: "ref!", right: "ref!", on: "cols!", type: "enum:inner,left,outer" },
+  join: { left: "ref!", right: "ref!", on: "cols!", type: "enum:inner,left,outer", cardinality: "enum:one-to-one,many-to-one,one-to-many" },
   aggregate: { by: "cols" },
   column: { func: "enum:sum,count,countDistinct,avg,min,max,first,last!", field: "id", as: "id!", orderBy: "sort" },
   sort: { by: "sort!" },

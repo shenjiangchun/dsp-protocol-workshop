@@ -412,7 +412,7 @@ describe("XML 到模型的映射", () => {
     assert.equal(body.line, lineOf('<step id="s2"'));
     const ops = body.ops;
     assert.deepEqual(ops.map((op) => op.op), ["join", "aggregate", "derive", "derive", "filter", "sort", "limit", "union", "unnest", "unnest", "pivot", "unpivot", "select"]);
-    assert.deepEqual(ops[0], { op: "join", left: "s1", right: "inputs.roster", on: ["id"], type: "left", path: "flow/step[@id='s2']/join[1]", line: lineOf("<join left=") });
+    assert.deepEqual(ops[0], { op: "join", left: "s1", right: "inputs.roster", on: ["id"], type: "left", cardinality: undefined, path: "flow/step[@id='s2']/join[1]", line: lineOf("<join left=") });
     assert.deepEqual(ops[1], {
       op: "aggregate", by: ["id"], path: "flow/step[@id='s2']/aggregate[1]", line: lineOf("<aggregate by="),
       columns: [

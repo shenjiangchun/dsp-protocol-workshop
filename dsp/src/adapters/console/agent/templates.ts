@@ -69,11 +69,34 @@ const regionSummary: Template = {
     const months = mods.monthsDefault ?? 12;
     const range = mods.monthsRange ?? "1,24";
     const sort = sortOf(mods, { field: "amount", desc: true });
-    // 同比要用到 12 个月前的数据：数据源多取 12 个月，formula 再筛回近 N 个完整月
-    const summary = attainment
-      ? `    <step id="summary" tool="formula" from="monthly,target">
-      <join left="monthly" right="target" on="region_code" type="left"/>
+    // 同比不用 lag 按行取同期（数据缺月会错位，决策 D177）：去年同月折算成关联键，与当月按键配对
+    const monthly = `    <step id="monthly" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s">
+      <query>
+        <from table="dws_sales_region_monthly"/>
+        <dim name="region_code"/>
+        <dim name="month"/>
+        <agg func="sum" name="sales_amt"/>
+        <where>
+          <range name="month" grain="month" last="{{ inputs.months + 12 }}" format="month"/>
+${region ? `          <cmp name="region_code" op="eq" value="{{ inputs.region }}" when="inputs.region"/>\n` : ""}        </where>
+      </query>
+    </step>
+    <step id="current" tool="formula" from="monthly">
       <filter><![CDATA[ month >= dateFormat(periodStart("month", inputs.months), "YYYY-MM") ]]></filter>
+      <derive name="pair_key"><![CDATA[ month ]]></derive>
+    </step>
+    <step id="prior" tool="formula" from="monthly">
+      <filter><![CDATA[ month >= dateFormat(periodStart("month", inputs.months + 12), "YYYY-MM") && month < dateFormat(periodStart("month", inputs.months), "YYYY-MM") ]]></filter>
+      <derive name="pair_key"><![CDATA[ dateFormat(addMonths(concat(month, "-01"), 12), "YYYY-MM") ]]></derive>
+      <derive name="last_year_amt"><![CDATA[ sales_amt ]]></derive>
+    </step>
+    <step id="base" tool="formula" from="current,prior">
+      <join left="current" right="prior" on="region_code,pair_key" type="left" cardinality="many-to-one"/>
+    </step>
+`;
+    const summary = attainment
+      ? `    <step id="summary" tool="formula" from="base,target">
+      <join left="base" right="target" on="region_code" type="left" cardinality="many-to-one"/>
       <aggregate by="region_code">
         <column func="sum" field="sales_amt"      as="amount"/>
         <column func="sum" field="last_year_amt"  as="last_year_amount"/>
@@ -84,8 +107,7 @@ const regionSummary: Template = {
       <sort by="${sortText(sort)}"/>
     </step>
 `
-      : `    <step id="summary" tool="formula" from="monthly">
-      <filter><![CDATA[ month >= dateFormat(periodStart("month", inputs.months), "YYYY-MM") ]]></filter>
+      : `    <step id="summary" tool="formula" from="base">
       <aggregate by="region_code">
         <column func="sum" field="sales_amt"     as="amount"/>
         <column func="sum" field="last_year_amt" as="last_year_amount"/>
@@ -101,19 +123,7 @@ const regionSummary: Template = {
 ${region ? `    <param name="region" type="enum" source="d.region.code" label="大区"/>\n` : ""}  </inputs>
 
   <flow>
-    <step id="monthly" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s">
-      <query>
-        <from table="dws_sales_region_monthly"/>
-        <dim name="region_code"/>
-        <dim name="month"/>
-        <agg func="sum" name="sales_amt"/>
-        <win func="lag" name="last_year_amt" of="sales_amt" partitionBy="region_code" order="month asc" offset="12"/>
-        <where>
-          <range name="month" grain="month" last="{{ inputs.months + 12 }}" format="month"/>
-${region ? `          <cmp name="region_code" op="eq" value="{{ inputs.region }}" when="inputs.region"/>\n` : ""}        </where>
-      </query>
-    </step>
-${attainment ? `
+${monthly}${attainment ? `
     <step id="target" tool="sql" datasource="dw_sales" maxRows="500" timeout="10s">
       <query>
         <from table="dim_sales_target"/>

@@ -7,26 +7,55 @@ import type { InputParam, ProtocolDoc, StepNode } from "../../../protocol/model.
 import type { Change } from "../types.ts";
 import { loadXml, opText } from "../views.ts";
 
-/** 步骤的“内容指纹”：工具、数据源与正文；SQL 忽略空白差异。 */
+/** 折叠结构空白（决策 D175）：引号（单引号、双引号、反引号）内部的空白原样保留，引号外的连续空白折成一个空格。 */
+function foldCode(text: string): string {
+  let out = "";
+  let quote: string | undefined;
+  let pending = false;
+  for (const ch of text) {
+    if (quote !== undefined) {
+      out += ch;
+      if (ch === quote) quote = undefined;
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === "`") {
+      if (pending) out += " ";
+      out += ch;
+      quote = ch;
+      pending = false;
+      continue;
+    }
+    if (/\s/.test(ch)) {
+      pending = true;
+      continue;
+    }
+    if (pending && out !== "") out += " ";
+    pending = false;
+    out += ch;
+  }
+  return out;
+}
+
+/** 步骤的“内容指纹”：工具、数据源与正文；SQL、脚本、模板只折叠引号外的空白——引号内的空白参与比较。 */
 function stepBody(step: StepNode): string {
   const body = step.body;
   switch (body.kind) {
     case "sql":
-      return `sql ${step.datasource ?? ""}\n${body.sql.replace(/\s+/g, " ").trim()}`;
+      return `sql ${step.datasource ?? ""}\n${foldCode(body.sql)}`;
     case "formula":
       return `formula\n${body.ops.map(opText).join("\n")}`;
     case "expr":
-      return `expr ${body.expr.replace(/\s+/g, " ").trim()}`;
+      return `expr ${foldCode(body.expr)}`;
     case "protocol":
       return `protocol ${body.call.id} v${body.call.version ?? "active"}(${body.args.map((arg) => `${arg.name}=${arg.value}`).join(",")})`;
     case "http":
       return `http ${body.request.method} ${body.request.url}`;
     case "llm":
-      return `llm ${body.model ?? ""} ${body.prompt.replace(/\s+/g, " ").trim()}`;
+      return `llm ${body.model ?? ""} ${foldCode(body.prompt)}`;
     case "script":
-      return `script ${body.lang} ${body.code.replace(/\s+/g, " ").trim()}`;
+      return `script ${body.lang} ${foldCode(body.code)}`;
     case "render":
-      return `render ${(body.template ?? body.sheets?.map((sheet) => sheet.name).join(",") ?? "").replace(/\s+/g, " ").trim()}`;
+      return `render ${foldCode(body.template ?? body.sheets?.map((sheet) => sheet.name).join(",") ?? "")}`;
     case "none":
       return "none";
   }

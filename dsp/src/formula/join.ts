@@ -70,6 +70,22 @@ export function runJoin(input: Table, spec: JoinOp, _evalExpr: EvalExpr, _base: 
     else bucket.push(index);
   });
 
+  // 关联基数（决策 D176）：右表键声明了唯一时，重复键直接报错并列出键值——不然求和会静默翻倍。
+  if (spec.cardinality === "one-to-one" || spec.cardinality === "many-to-one") {
+    const dups: string[] = [];
+    for (const bucket of buckets.values()) {
+      if (bucket.length <= 1 || dups.length >= 5) continue;
+      const row = right.rows[bucket[0] ?? 0];
+      dups.push(`${keyNames.map((name) => `${name}=${String(row?.[name] ?? "null")}`).join("、")}（${bucket.length} 行）`);
+    }
+    if (dups.length > 0) {
+      throw new FormulaError(
+        "join",
+        `关联的右表键不唯一（声明了 ${spec.cardinality}）：${dups.join("；")}。核对右表的数据：目标表、维度表这类键唯一的表出现了重复键；或按协议语义把 cardinality 改成 one-to-many`,
+      );
+    }
+  }
+
   function combine(leftRow: Row | undefined, rightRow: Row | undefined): Row {
     return Object.fromEntries([
       ...leftNames.map((name) => [name, leftRow === undefined ? null : leftRow[name]]),

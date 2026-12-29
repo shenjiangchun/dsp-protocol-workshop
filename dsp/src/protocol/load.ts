@@ -60,7 +60,7 @@ function mapOperator(ctx: ShapeContext, kind: string, el: XmlElement, path: stri
     case "derive":
       return shape<Op<"derive">>({ op: "derive", name: "", expr: TX(el), ...place }, el, "derive", ["name", "func", "partitionBy", "orderBy", "offset"]);
     case "join":
-      return shape<Op<"join">>({ op: "join", left: "", right: "", on: [], type: "left", ...place }, el, "join", ["left", "right", "on", "type"]);
+      return shape<Op<"join">>({ op: "join", left: "", right: "", on: [], type: "left", cardinality: undefined, ...place }, el, "join", ["left", "right", "on", "type", "cardinality"]);
     case "aggregate":
       return shape<Op<"aggregate">>(
         {

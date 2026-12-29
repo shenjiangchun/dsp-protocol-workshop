@@ -96,3 +96,7 @@ interface Tool {
 - 权限：优先走 `DataPermissionPort.authorizeSql`（平台 SQL 重写，行级/维度条件在重写语句里）；**放行必须同时给出要执行的语句**（重写后的或原句），只回「允许」不给语句按适配器协议错误拒绝执行；数据源登记 `requiresSqlRewrite` 时适配器没实现 `authorizeSql` 一律拒绝，禁止回退表级 check。
 - 截断：`QueryResult.truncated` 给了信它；没给保留「多取一行」与上限取满的保守判断；上限按 步骤/平台/数据源 三者取小（`datasourceMaxRows`）。
 - 测试：`test/integration-contract.test.ts` 专项 22 项（重写、拒绝、fail-closed、回退、禁止回退、空语句、截断标记、9999/10000/10001 边界）。
+
+## 3.9 评审整改第二弹设计（2026-12-30，D176）
+
+join.ts 建完右表哈希桶后：cardinality 是 one-to-one/many-to-one 时扫桶，长度大于 1 的桶取第一行的键列值拼成「列=值（N 行）」报 FormulaError（最多列 5 组）。不声明或 one-to-many 保持多条匹配展开。

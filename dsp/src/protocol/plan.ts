@@ -47,7 +47,7 @@ export type FormulaOpPlan =
   | { op: "select"; cols: Array<{ name: string; as?: string }> }
   | { op: "filter"; where: ExprFn }
   | { op: "derive"; name: string; func?: string; partitionBy?: string[]; orderBy?: SortKeyPlan[]; offset?: number; expr?: ExprFn }
-  | { op: "join"; left: string; right: string; on: string[]; type: "inner" | "left" | "outer" }
+  | { op: "join"; left: string; right: string; on: string[]; type: "inner" | "left" | "outer"; cardinality?: "one-to-one" | "many-to-one" | "one-to-many" }
   | { op: "aggregate"; by: string[]; columns: Array<{ func: string; field?: string; as: string; orderBy?: SortKeyPlan[] }> }
   | { op: "sort"; by: SortKeyPlan[] }
   | { op: "pivot"; rows: string[]; columns: string; value: string; agg: string }

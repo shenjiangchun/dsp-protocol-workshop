@@ -55,7 +55,10 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
     </step>
 
 - from 里写上游步骤名（用它的主产物）；要取具名产物写 步骤名.产物名。算子按书写顺序执行，表达式里直接写当前表的列名。
-- 算子：join（left、right、on、type=inner|left|outer；left、right 都写 from 里的名字，join 从这两张表重新开始，前面算子的结果不延续）、
+- 算子：join（left、right、on、type=inner|left|outer、cardinality；left、right 都写 from 里的名字，join 从这两张表重新开始，前面算子的结果不延续）。
+  cardinality 说明右表键的唯一性：一个左行最多匹配一个右行时写 many-to-one（左表多行对应右表一行）或 one-to-one（两边一一对应），
+  右表键出现重复会在运行时报错并指出键值；不写等于 one-to-many（重复键按多条匹配展开，求和会翻倍，小心）。
+  目标表、维度表这类键唯一的表都该声明 many-to-one；
   aggregate（by 是分组列；每个 column 写 func、field、as；func：sum、count、countDistinct、avg、min、max、first、last）、
   derive（新增一列）、filter（保留让表达式为真的行）、select（取列并可改名，用 <col name as/>）、sort（by="列 desc, 列"）、
   limit（count、offset 只能是写死的整数：要按入参取前 N 名，在 sql 步骤里用 having 或 <take>，或者先派生名次再用 filter）、
@@ -203,7 +206,6 @@ export const QUERY_REFERENCE = `## sql 步骤：用 <query> 声明要什么，SQ
         <dim name="region_code"/>
         <dim name="month"/>
         <agg func="sum" name="sales_amt"/>
-        <win func="lag" name="last_year_amt" of="sales_amt" partitionBy="region_code" order="month asc" offset="12"/>
         <where>
           <range name="month" grain="month" last="{{ inputs.months + 12 }}" format="month"/>
           <cmp name="region_code" op="eq" value="{{ inputs.region }}" when="inputs.region"/>
@@ -221,7 +223,8 @@ export const QUERY_REFERENCE = `## sql 步骤：用 <query> 声明要什么，SQ
   表达式里只能用这张表的列和 inputs.名。
 - win：窗口列，func 是 rank、denseRank、rowNumber、lag、lead、runningSum、share。lag、lead、runningSum、share 用 of 指向一个聚合列。
   lag、lead、runningSum 以及名次类必须写 order（用输出列名，如 "month asc" 或 "sales_amt desc"）；lag、lead 必须写 partitionBy（分组列），不分区会跨组串行。
-  lag、lead 取的是结果集里的相邻行：where 必须把上一期也取进来（只取当期这一期时 lag 永远是空值），下一步再用 formula 的 filter 筛回要的期。
+  lag、lead 取的是结果集里的相邻行（按行数偏移，不是按时间）：where 必须把上一期也取进来（只取当期这一期时 lag 永远是空值），下一步再用 formula 的 filter 筛回要的期。
+  数据缺月时「前 12 行」不等于「去年同月」：同比、环比这类时间对比不要用 lag 按行取同期，用键关联（见下面的同比写法）；只有确认序列连续时才用 lag。
   share 是占比（本行在分区内的占比），可以不写 partitionBy；占比只能这样算，不要放到 formula 里。至少要有一个 dim 或 bucket 才能用 win。
 - where：聚合之前的筛选。各项之间是“并且”：
   <cmp name="列" op="运算" value="值"/>，运算有 eq、ne、gt、gte、lt、lte、like、notLike、contains、notContains、in、notIn、isNull、notNull。
@@ -236,8 +239,10 @@ export const QUERY_REFERENCE = `## sql 步骤：用 <query> 声明要什么，SQ
 - order by="列 desc, 列"、<take>{{ inputs.topN }}</take>：排序列只能是输出列。没有分组列时结果只有一行，不能写 order、take。
 - maxRows 是这一步的行数上限，明细类写 10000 或 2000。
 - 怎么分工：能在数据源算的（分组、聚合、名次、占比、取前 N）都放进 <query>；要比值、要关联别的表、要格式化，放到后面的 formula 步骤。
-- 同比这类要“往前多看一段”的：range 的 last 写 {{ inputs.months + 12 }}（同比要拿 12 个月前的同月，所以多取 12 个月，不是 N 个月），lag 才取得到去年同月；
-  下一步用 formula 的 filter 筛回近 N 个月（month >= dateFormat(periodStart("month", inputs.months), "YYYY-MM")）。
+- 同比这类要“往前多看一段”的：range 的 last 写 {{ inputs.months + 12 }}（多取 12 个月，不是 N 个月）。去年同月用键关联取，不用 lag 按行取（缺月会错位）：
+  当期步骤筛回近 N 个月并派生关联键（pair_key = month）；去年同期步骤筛前 12 个月，把月往后推 12 个月做关联键
+  （pair_key = dateFormat(addMonths(concat(month, "-01"), 12), "YYYY-MM")，并把销售额派生成 last_year_amt）；
+  再用 join on="region_code,pair_key" type="left" cardinality="many-to-one" 把两期按月配对。
 - 聚合的算式里不能引用另一个聚合列（avg_cost 写不成 cost_amt / activity_cnt）：这种比值放到 formula 的 derive 里算。
 - 要按比值排名或取前 N（例如按平均订单金额）：sql 步骤只做聚合、不排名；formula 里先 derive 比值，再
   <derive name="rnk" func="rank" orderBy="比值列 desc"/>，然后 <filter><![CDATA[ rnk <= inputs.topN ]]></filter>。名次要按比值排，不要按销售额排。

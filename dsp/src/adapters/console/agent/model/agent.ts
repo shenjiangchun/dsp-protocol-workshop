@@ -12,6 +12,7 @@ import type { Table } from "../../../../core/table.ts";
 import type { CompleteResult, MessagesClient, ModelGatewayFailure } from "../../../../platform/ports.ts";
 import { allSteps } from "../../../../protocol/graph.ts";
 import { ruleOf } from "../../../../protocol/model.ts";
+import { canonicalXml } from "../../../../xml/canonical.ts";
 import type { Compiler, CompileResult } from "../../../../runtime-contract.ts";
 import type { Principal } from "../../../../core/types.ts";
 import { latestOf } from "../../services.ts";
@@ -75,8 +76,14 @@ const NO_ISSUE: Issue[] = [];
 const NONE_STALE: StaleTest[] = [];
 /** 结果可疑之处最多列几条。 */
 const MAX_NOTES = 6;
-/** 两份协议只差空白（缩进、属性间的空格）：视为没有改动。 */
-const sameProtocol = (a: string, b: string): boolean => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+/** 两份协议只差排版空白（缩进、换行、属性间的空格）：视为没有改动；字符串与正文里的空白参与比较（决策 D175）。 */
+const sameProtocol = (a: string, b: string): boolean => {
+  const ca = canonicalXml(a);
+  const cb = canonicalXml(b);
+  if (ca !== undefined && cb !== undefined) return ca === cb;
+  // 解析不了（不该发生）：退回旧整篇折叠
+  return a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+};
 
 /** 认模型网关的失败：按错误的形状认（name 与 kind），不引用网关实现里的类。 */
 function isGatewayFailure(err: unknown): err is ModelGatewayFailure {

@@ -219,9 +219,9 @@ async function S3(b) {
   });
 
   await tab(b, "步骤");
-  await R.check(sec, "S3-09", "页签「步骤」：按协议顺序列出步骤，能看正文", "3 步：monthly、target（sql，数据源层，dw_sales）、summary（formula，内存层）；点「看正文」展开 SQL 正文", async () => {
+  await R.check(sec, "S3-09", "页签「步骤」：按协议顺序列出步骤，能看正文", "6 步（决策 D177 的同比键关联）：monthly、target（sql，数据源层，dw_sales）、current/prior/base/summary（formula，内存层）；点「看正文」展开 SQL 正文", async () => {
     const p = norm(await b.in(".tab-panel"));
-    const r = hasAll(p, ["执行步骤", "3 步 · 按协议里的顺序", "monthly", "sql", "数据源层", "datasource=dw_sales", "target", "summary", "formula", "内存层", "依赖：monthly、target"]);
+    const r = hasAll(p, ["执行步骤", "6 步 · 按协议里的顺序", "monthly", "sql", "数据源层", "datasource=dw_sales", "current", "prior", "base", "target", "summary", "formula", "内存层", "依赖：monthly", "依赖：current、prior"]);
     await b.tap({ tag: "button", text: "看正文", exact: true, index: 0 });
     await sleep(300);
     const code = await b.evaluate(`[...document.querySelectorAll(".tab-panel pre.step-code")].filter((e) => !e.hidden).map((e) => e.innerText).join("\\n")`);
@@ -283,8 +283,8 @@ async function S3(b) {
   }, "23b-detail-call-detail.png");
   await tab(b, "调试与试调用");
   const d1 = await runDebug(b);
-  await R.check(sec, "S3-14", "调试（默认入参）", "运行成功：3 个步骤、2 次查库；items 4 行", async () => {
-    const r = hasAll(d1, ["运行成功：3 个步骤，2 次查库", "成功", "行 ×"]);
+  await R.check(sec, "S3-14", "调试（默认入参）", "运行成功：6 个步骤（同比键关联）、2 次查库、带一条同源关联告警；items 4 行", async () => {
+    const r = hasAll(d1, ["运行成功：6 个步骤，2 次查库", "成功", "行 ×", "同一数据源", "内存里关联"]);
     const rows = grab(d1, /(\d+) 行 × \d+ 列/);
     return { ok: r.ok && rows === "4", detail: `${cut(d1.match(/运行成功：[^\n]*/)?.[0] ?? "", 100)}；${rows ?? "?"} 行${r.ok ? "" : `；缺 ${r.miss.join("、")}`}` };
   }, "24-detail-debug.png");

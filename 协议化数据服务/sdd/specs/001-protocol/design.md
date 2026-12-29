@@ -134,3 +134,7 @@ interface ExpressionRuntime {
 - **D172 行字段收紧**：`exprcheck.ts` 在 `checkExpressions` 里先算一份「步骤输入列集」：产出物声明了 `fields` 用声明的列名；声明式 `<query>` 步骤用 dim/bucket/agg/win 的名字；formula 步骤的输出列 = from 引用列的并集 ∪ 派生名。引用全部可知时，filter/derive 的表达式用 `allowedNames` 严格核对；任一上游不可知则回退放行（动态结构不能在编译期杜撰）。未知名字且与已知列编辑距离 ≤2 时，把相近列名写进提示。
 - **D169 兼容扩展**：`compat.ts` 的 `compareOutputs` 增加：输出两边的声明字段（解析 `fields` 词法）比较列名与类型——删除/改名/改类型报破坏，新增可选列不报；`expose` 逐条比：api 的 method+path、mcp 的 tool 名，变化即破坏。未声明字段时不比（不误报）。
 - **D174**：夹具 02/04 的 `tests` 段挪到 `expose` 之后；设计稿样例 10 的表述改为「可编译、须第二人激活」。
+
+## 1.11 评审整改第二弹设计（2026-12-30，D176）
+
+join 元素加可选 `cardinality`（one-to-one/many-to-one/one-to-many）：shape.ts ATTRS、load.ts、compile-body.ts 原样带进计划；XSD 加 JoinCardinalityType 与 join 上的属性，两套校验一致。

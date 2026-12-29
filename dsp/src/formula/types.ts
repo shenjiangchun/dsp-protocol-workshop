@@ -75,6 +75,8 @@ export interface JoinOp {
   as: string;
   on: string[];
   kind: JoinKind;
+  /** 关联基数（决策 D176）：one-to-one 与 many-to-one 要求右表键唯一，重复键报错。 */
+  cardinality?: "one-to-one" | "many-to-one" | "one-to-many";
 }
 
 export interface AggregateColumn {

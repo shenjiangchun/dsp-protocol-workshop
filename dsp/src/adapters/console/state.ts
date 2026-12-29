@@ -7,7 +7,7 @@ import type { Compiler } from "../../runtime-contract.ts";
 import type { Runtime } from "../runtime.ts";
 import type { Template } from "./agent/templates.ts";
 import type { CronScheduler } from "../cron-scheduler.ts";
-import type { AgentCatalog, Platform, SessionPort } from "../../platform/index.ts";
+import type { AgentCatalog, Platform, SemanticRetrievalPort, SessionPort } from "../../platform/index.ts";
 import type { ProgressEvent } from "./agent/model/generate.ts";
 import type { Dialogue } from "./dialogue.ts";
 import type { KeelPort } from "./dialogue-keel.ts";
@@ -66,6 +66,8 @@ export interface ConsoleState {
   platform: Platform;
   /** 给模型看的环境信息（数据源、表、列、枚举、口径）；不给用演示目录（agent/model/context.ts 的 catalogText）。 */
   catalog?: AgentCatalog;
+  /** 语义检索（决策 D161）：按用户问题召回相关表/列/指标/术语；不可用回退全量目录。 */
+  retrieval?: SemanticRetrievalPort;
   /** 对话的执行方式：直接调用智能体，或经内核的命令账本（幂等、串行、可取消、重启标记中断）。 */
   dialogue: Dialogue;
   /** 经内核对话时接的内核端口；关闭时断开账本连接。 */

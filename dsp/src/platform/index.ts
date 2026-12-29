@@ -50,6 +50,7 @@ export type {
   SheetSpec, SqlRewriteDecision, SqlRewriteRequest, TableMeta, ToolPorts,
 } from "./ports.ts";
 export type { SessionLoginInput, SessionPort, SessionUser } from "./session.ts";
+export type { RetrievalItem, RetrievalKind, RetrievalRequest, RetrievalResult, SemanticRetrievalPort } from "./retrieval.ts";
 
 // 本机的假实现、文件解析、产物目录、出站请求
 export type { FakeRuntimePorts, FakeRuntimePortsOptions, FakeUser, FakeUsers } from "./local/memory-ports.ts";

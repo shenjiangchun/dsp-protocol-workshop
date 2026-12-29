@@ -4,11 +4,13 @@
  * 模型偶尔会把代码块的语言标错、在说明里带上标题或者把 xml 包在两层代码块里，
  * 所以这里只认 <protocol … </protocol> 这一对标签和 json 的大括号，不依赖代码块的标记。
  */
-import type { HistoryEntry } from "../types.ts";
+import type { ClarifyQuestion, HistoryEntry } from "../types.ts";
 
 export interface ReplyMeta {
   done: string[];
   notDone: string[];
+  /** 澄清问题（决策 D163）：缺关键信息时先问，不猜。 */
+  questions?: ClarifyQuestion[];
 }
 
 export interface ParsedReply {
@@ -96,13 +98,39 @@ export function parseReply(raw: string): ParsedReply {
       const value = JSON.parse(body) as unknown;
       if (typeof value !== "object" || value === null || Array.isArray(value)) continue;
       const record = value as Record<string, unknown>;
-      reply.meta = { done: strings(record.done), notDone: strings(record.notDone) };
+      reply.meta = { done: strings(record.done), notDone: strings(record.notDone), ...(record.questions === undefined ? {} : { questions: questionsOf(record.questions) }) };
       break;
     } catch {
       // 不是合法的 json：忽略，按没有 meta 处理
     }
   }
   return reply;
+}
+
+/** 解析澄清问题（决策 D163）：形状不对的项跳过，最多收 3 个。 */
+function questionsOf(raw: unknown): ClarifyQuestion[] {
+  if (!Array.isArray(raw)) return [];
+  const out: ClarifyQuestion[] = [];
+  for (const item of raw) {
+    if (typeof item !== "object" || item === null) continue;
+    const record = item as Record<string, unknown>;
+    const id = typeof record.id === "string" ? record.id : "";
+    const question = typeof record.question === "string" ? record.question : "";
+    const kind = record.kind === "multi" || record.kind === "text" ? record.kind : "single";
+    const required = record.required === true;
+    const reason = typeof record.reason === "string" ? record.reason : undefined;
+    if (id === "" || question === "") continue;
+    const options = Array.isArray(record.options)
+      ? record.options.filter((option): option is Record<string, unknown> => typeof option === "object" && option !== null).map((option) => ({
+          value: typeof option.value === "string" ? option.value : String(option.value ?? ""),
+          label: typeof option.label === "string" ? option.label : String(option.label ?? option.value ?? ""),
+          ...(typeof option.description === "string" ? { description: option.description } : {}),
+        }))
+      : undefined;
+    out.push({ id, question, kind, ...(options === undefined ? {} : { options }), required, ...(reason === undefined ? {} : { reason }) });
+    if (out.length >= 3) break;
+  }
+  return out;
 }
 
 /** 历史里留一小段：协议不进历史（当前协议单独给），说明只留开头几句。 */

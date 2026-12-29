@@ -416,8 +416,9 @@ export function presentedToken(input: { headers: Record<string, string>; cookies
   return match === null ? undefined : match[1];
 }
 
-// ───────────── 控制台会话（宿主契约） ─────────────
-// SessionPort、SessionUser 在 platform/session.ts：同级的契约文件，协议平台的实现同样可以直接引用。
+// ───────────── 语义检索（决策 D161）── 契约在 platform/retrieval.ts ─────────────
+
+// ───────────── 控制台会话（宿主契约）── SessionPort 在 platform/session.ts ─────────────
 
 export interface RateDecision {
   allowed: boolean;

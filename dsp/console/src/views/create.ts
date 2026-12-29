@@ -4,12 +4,13 @@
  * 对话智能体有两种，页面不区分：没配模型时是离线规则版（只认四个演示模板与固定说法）；配了模型网关是模型版。
  * 对话返回的都是一段真正的协议 XML，经真正的编译器编译；调试与完成走的是与详情页相同的接口。
  */
-import type { AgentInfo, Change, ConversationTurn, ConverseView, DebugView, Draft, PreviewView } from "../../../src/adapters/console/types.ts";
+import type { AgentInfo, Change, ClarifyQuestion, ConversationTurn, ConverseView, DebugView, Draft, PreviewView } from "../../../src/adapters/console/types.ts";
 import { api, describeError } from "../api.ts";
 import { debugPanel } from "../debug.ts";
 import { similarNotice, similarSlot } from "../similar.ts";
 import { go, state, user } from "../state.ts";
 import { button, copyButton, errorCard, h, icon, spinner, tag, toast, xmlBlock } from "../ui.ts";
+import { questionCard, thinkingBubble } from "./create-chat.ts";
 import type { Child } from "../ui.ts";
 
 const EXAMPLES = ["各大区近 12 个月的销售汇总和目标达成率", "做一个客户销售排行，默认取前 10 名", "客户活动汇总，统计最近 90 天", "客户联系明细，可以按关键字搜"];
@@ -28,6 +29,38 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     compiling: "编译器正在检查…",
     testing: "正在用默认入参试运行…",
     inspecting: "正在核对结果…",
+  };
+
+  // 数据源范围（决策 D162）：对话开始时锁定；换范围是显式操作，会清掉草稿与上下文
+  const datasourceList = await api.datasources();
+  const storedRange = localStorage.getItem("dsp-create-datasources");
+  const allDsIds = datasourceList.datasources.map((ds) => ds.id);
+  let selectedDs = new Set<string>(storedRange === null ? allDsIds : storedRange.split(",").filter((id) => allDsIds.includes(id)));
+  if (selectedDs.size === 0) selectedDs = new Set(allDsIds);
+  const persistRange = (): void => {
+    localStorage.setItem("dsp-create-datasources", [...selectedDs].join(","));
+  };
+  const rangeChips = h("div", { class: "ds-chips" });
+  const refreshChips = (): void => {
+    rangeChips.replaceChildren(...datasourceList.datasources.map((ds) => h("button", {
+      class: selectedDs.has(ds.id) ? "chip on" : "chip",
+      onClick: () => {
+        // 换范围是显式操作：已有的草稿与上下文清掉，不出现跨范围表（决策 D162 验收 7）
+        selectedDs.has(ds.id) ? selectedDs.delete(ds.id) : selectedDs.add(ds.id);
+        if (selectedDs.size === 0) selectedDs = new Set([ds.id]);
+        persistRange();
+        draft = { mods: {}, datasourceIds: [...selectedDs] };
+        if (xml !== undefined || lastView !== undefined) {
+          xml = undefined;
+          preview = undefined;
+          lastOk = undefined;
+          lastView = undefined;
+          understood = [];
+          pushMessage("agent", [bubble("数据源范围已切换：草稿与对话上下文已清空，重新描述需求。")]);
+        }
+        refreshChips();
+      },
+    }, ds.name)));
   };
 
   // 会话记录（决策 D156）：这一进程里建服务的每轮对话
@@ -103,12 +136,14 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
   main.replaceChildren(
     h("div", { class: "view-head" },
       h("div", { class: "lead" }, h("h1", null, serviceId === null ? "新建服务" : "生成新版本"),
-        h("p", null, serviceId === null ? "用一句话描述需求，智能体生成协议草稿；调试满意后完成。没有手工表单。" : "在当前版本的基础上改：说改哪里，智能体修改协议草稿；调试满意后保存为新版本。"))),
+        h("p", null, serviceId === null ? "用一句话描述需求，智能体生成协议草稿；调试满意后完成。没有手工表单。" : "在当前版本的基础上改：说改哪里，智能体修改协议草稿；调试满意后保存为新版本。")),
+      h("div", { class: "ds-range" }, h("span", { class: "small muted" }, "数据源范围（切换会清空草稿与上下文）："), rangeChips)),
     h("div", { class: "create-layout" }, aside, chatPanel, right));
+  refreshChips();
   void refreshHistory();
 
   // ── 状态 ──
-  let draft: Draft = { mods: {} };
+  let draft: Draft = { mods: {}, datasourceIds: [...selectedDs] };
   let xml: string | undefined;
   let preview: PreviewView | undefined;
   let understood: string[] = [];
@@ -209,60 +244,6 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     else if (result !== undefined) markSteps(1, 2);
   }
 
-  /** 等待中的气泡：状态行随阶段更新，思考过程默认折叠，模型正文与每轮的协议按进度填进去（决策 D155）。
-   *  结果出来之后**不删掉**——finish 把转圈换成对勾，中间过程留在对话里随时展开回看（D155 修订）。 */
-  function thinkingBubble(initial: string): { root: HTMLElement; setStatus: (text: string) => void; log: (line: string) => void; logText: (text: string) => void; logArtifact: (round: number, xml?: string) => void; finish: (text: string) => void } {
-    const status = h("span", null, initial);
-    const spinnerBox = spinner("");
-    spinnerBox.appendChild(status);
-    const logBox = h("div", { class: "thinking-log" });
-    let textPre: HTMLElement | undefined;
-    let textBuf = "";
-    const flushText = (): void => {
-      if (textBuf.trim() === "") return;
-      if (textPre === undefined) {
-        logBox.appendChild(h("div", { class: "thinking-line muted" }, "模型输出："));
-        textPre = h("pre", { class: "thinking-text" });
-        logBox.appendChild(textPre);
-      }
-      textPre.textContent = textBuf;
-    };
-    return {
-      root: h("div", { class: "msg msg-agent" },
-        h("div", { class: "msg-avatar", "aria-hidden": "true" }, icon("bolt")),
-        h("div", { class: "msg-body stack" }, spinnerBox,
-          h("details", { class: "thinking-details" }, h("summary", null, "思考过程"), logBox))),
-      setStatus(text) {
-        status.textContent = text;
-      },
-      log(line) {
-        logBox.appendChild(h("div", { class: "thinking-line" }, line));
-      },
-      logText(text) {
-        textBuf += text;
-        flushText();
-      },
-      logArtifact(round, xml) {
-        flushText();
-        textPre = undefined;
-        textBuf = "";
-        if (xml === undefined) {
-          logBox.appendChild(h("div", { class: "thinking-line" }, `第 ${round} 轮：模型没有给出协议`));
-          return;
-        }
-        logBox.appendChild(h("details", { class: "thinking-details" }, h("summary", null, `第 ${round} 轮协议`), h("pre", { class: "thinking-text" }, xml)));
-      },
-      finish(text) {
-        flushText();
-        textPre = undefined;
-        textBuf = "";
-        // 转圈换成对勾：气泡留在对话里，中间过程可随时展开回看
-        spinnerBox.replaceChildren(icon("check"), status);
-        status.textContent = text;
-      },
-    };
-  }
-
   /** 会话记录：新到旧；点一条把当时的协议载入调试区接着改。 */
   async function refreshHistory(): Promise<void> {
     try {
@@ -282,7 +263,7 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
       toast("这一轮没有生成协议，回看不改调试区", "warn");
       return;
     }
-    draft = { mods: {}, xml: turn.xml, ...(turn.serviceId === undefined ? {} : { serviceId: turn.serviceId }) };
+    draft = { mods: {}, datasourceIds: draft.datasourceIds ?? [...selectedDs], xml: turn.xml, ...(turn.serviceId === undefined ? {} : { serviceId: turn.serviceId }) };
     xml = turn.xml;
     preview = await api.preview(turn.xml);
     lastOk = undefined;
@@ -294,17 +275,14 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     chat.scrollTop = chat.scrollHeight;
   }
 
-  async function send(text: string): Promise<void> {
-    const message = text.trim();
-    if (message === "") return;
-    input.value = "";
-    sendButton.disabled = true;
-    pushMessage("user", [bubble(message)]);
+  /** 发一句话走流式对话：用户气泡 + 思考气泡 + 结果应用。send 与澄清答案共用。 */
+  async function streamConversation(message: string, draftArg: Draft, userBubble: string): Promise<void> {
+    pushMessage("user", [bubble(userBubble)]);
     const thinking = thinkingBubble(waiting);
     chat.appendChild(thinking.root);
     chat.scrollTop = chat.scrollHeight;
     try {
-      const view = await api.converseStream(message, draft, {
+      const view = await api.converseStream(message, draftArg, {
         onStage(stage, round) {
           const label = `${STAGE_TEXT[stage] ?? waiting}${round > 1 ? `（第 ${round} 轮）` : ""}`;
           thinking.setStatus(label);
@@ -331,8 +309,31 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     }
   }
 
+  async function send(text: string): Promise<void> {
+    const message = text.trim();
+    if (message === "") return;
+    input.value = "";
+    sendButton.disabled = true;
+    await streamConversation(message, draft, message);
+  }
+
+  /** 澄清答案回传（决策 D163）：answers 随草稿进下一轮，模型按回答继续生成。 */
+  async function answerQuestions(base: Draft, answers: Record<string, string | string[]>): Promise<void> {
+    draft = { ...base, answers };
+    sendButton.disabled = true;
+    await streamConversation("（按上面的回答继续）", draft, "（回答了澄清问题）");
+  }
+
   function apply(view: ConverseView): void {
     const body: HTMLElement[] = [];
+    // 澄清（决策 D163）：need_input 时不生成协议，渲染问题卡片；必填答完才能提交，答案下一轮回传
+    if (view.status === "need_input" && view.questions !== undefined && view.questions.length > 0) {
+      body.push(bubble(view.reply));
+      body.push(questionCard(view.questions, (answers) => void answerQuestions(view.draft, answers)));
+      pushMessage("agent", body);
+      renderSuggestions(view.suggestions);
+      return;
+    }
     if (view.xml !== undefined) {
       // 协议变了，上一次调试通过就不算数了，要重新调试
       if (xml !== undefined && xml !== view.xml) lastOk = undefined;

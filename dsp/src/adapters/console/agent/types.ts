@@ -36,6 +36,12 @@ export interface Draft {
   xml?: string;
   /** 模型版智能体用的：最近几轮对话的摘要。 */
   history?: HistoryEntry[];
+  /** 本次需求锁定的数据源（决策 D162）：创建/修改期间不变；换范围是显式操作，会清掉草稿与上下文。 */
+  datasourceIds?: readonly string[];
+  /** 澄清问题的答案（决策 D163）：id → 单值或数组，下一轮带回。 */
+  answers?: Record<string, string | string[]>;
+  /** 已经问过的澄清轮数（决策 D163）：上限 3，超过按已给信息生成。 */
+  clarifyRounds?: number;
 }
 
 /** 对话历史里的一条；智能体那一侧只留做了什么，不留整段协议。 */
@@ -51,6 +57,19 @@ export interface ConversationTurn {
   reply: string;
   xml?: string;
   serviceId?: string;
+}
+
+/** 澄清问题（决策 D163）：模型缺关键信息时先问，不猜。 */
+export interface ClarifyQuestion {
+  /** 本轮内唯一，答案按 id 回传。 */
+  id: string;
+  /** 给用户看的问题。 */
+  question: string;
+  kind: "single" | "multi" | "text";
+  options?: ReadonlyArray<{ value: string; label: string; description?: string }>;
+  required: boolean;
+  /** 为什么要问：一句话，给用户判断。 */
+  reason?: string;
 }
 
 export interface AgentInfo {
@@ -99,6 +118,9 @@ export interface ConverseView {
   mode?: "create" | "upgrade";
   /** 已有服务的当前版本号；新建时为空。 */
   baseVersion?: number;
+  /** need_input 时问用户的问题（决策 D163）；questions 非空时 xml 为空，不生成/保存协议。 */
+  status?: "ok" | "need_input";
+  questions?: readonly ClarifyQuestion[];
 }
 
 /**

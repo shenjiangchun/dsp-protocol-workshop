@@ -7,6 +7,7 @@
 import type { Row } from "../../../../core/table.ts";
 import type { InputParam, ProtocolDoc } from "../../../../protocol/model.ts";
 import type { CheckEnv } from "../../../../protocol/rules.ts";
+import type { RetrievalItem } from "../../../../platform/retrieval.ts";
 import { CONSOLE_DATASOURCES, REGION_CODES, demoRowsOf } from "../../demodata.ts";
 import type { DemoRisk, DemoTable } from "../../demodata.ts";
 import { latestOf } from "../../services.ts";
@@ -45,11 +46,13 @@ function sampleLine(table: DemoTable, row: Row): string {
   return JSON.stringify(shown);
 }
 
-/** 数据源、表、列与样例：环境信息的主体。 */
-export function catalogText(now: Date, env?: CheckEnv): string {
+/** 数据源、表、列与样例：环境信息的主体。datasourceIds 给定时只列范围内的数据源（决策 D162）。 */
+export function catalogText(now: Date, env?: CheckEnv, datasourceIds?: readonly string[]): string {
   const lines = ["## 环境信息", "", "### 数据源与表"];
   lines.push("数据源标识（datasource 属性）只能用下面清单里的 id，不能用别的词（例如 gaussdb、mysql 这类词不是数据源标识）。");
+  const allowed = datasourceIds === undefined ? undefined : new Set(datasourceIds);
   for (const ds of CONSOLE_DATASOURCES) {
+    if (allowed !== undefined && !allowed.has(ds.id)) continue;
     lines.push(`- 数据源 ${ds.id}（${ds.name}，方言 ${ds.dialect}，默认密级：${RISK_NAME[ds.defaultRisk]}）：${ds.description}`);
     for (const table of ds.tables) {
       lines.push(`  - 表 ${table.name}：${table.comment}`);
@@ -154,3 +157,58 @@ export function turnText(parts: TurnParts): string {
 }
 
 export { FENCE, MAX_HISTORY };
+
+/**
+ * 语义检索的召回结果写成给模型看的文本（决策 D164）：按类分段，payload 只取关键字段。
+ * 检索负责找相关，精确目录负责把关：这里给模型的是线索，不是事实源。
+ */
+export function retrievalText(items: readonly RetrievalItem[]): string {
+  if (items.length === 0) return ""; // 没命中由调用方回退全量目录（决策 S10）
+  const lines = ["### 语义检索命中的资产（按相关度排序）"];
+  const seen = new Set<string>();
+  let count = 0;
+  const push = (line: string): void => {
+    if (count >= 24) return;
+    lines.push(line);
+    count += 1;
+  };
+  for (const item of items) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    const payload = (item.payload ?? {}) as Record<string, unknown>;
+    switch (item.kind) {
+      case "table": {
+        const columns = Array.isArray(payload.columns) ? payload.columns.map(String).join("、") : "";
+        const comment = typeof payload.comment === "string" ? payload.comment : "";
+        push(`- 表 ${item.name}${comment === "" ? "" : `：${comment}`}${columns === "" ? "" : `（列：${columns}）`} [数据源 ${item.datasourceId}]`);
+        break;
+      }
+      case "column": {
+        const table = typeof payload.table === "string" ? payload.table : "";
+        const comment = typeof payload.comment === "string" ? payload.comment : "";
+        push(`- 列 ${table === "" ? item.name : `${table}.${item.name}`}${comment === "" ? "" : `：${comment}`} [数据源 ${item.datasourceId}]`);
+        break;
+      }
+      case "metric": {
+        const definition = typeof payload.definition === "string" ? payload.definition : "";
+        push(`- 指标 ${item.name}${definition === "" ? "" : `：${definition}`} [数据源 ${item.datasourceId}]`);
+        break;
+      }
+      case "term": {
+        const definition = typeof payload.definition === "string" ? payload.definition : "";
+        push(`- 术语 ${item.name}${definition === "" ? "" : `：${definition}`} [数据源 ${item.datasourceId}]`);
+        break;
+      }
+      case "relation": {
+        push(`- 可连接边 ${item.name} [数据源 ${item.datasourceId}]`);
+        break;
+      }
+      case "enum": {
+        push(`- 枚举 ${item.name} [数据源 ${item.datasourceId}]`);
+        break;
+      }
+    }
+  }
+  if (count === 0) lines.push("（没有命中）");
+  return lines.join("\n");
+}

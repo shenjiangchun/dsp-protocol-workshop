@@ -121,7 +121,8 @@ describe("模型版智能体：一轮对话", () => {
     assert.deepEqual(view.changes, []);
     assert.ok((view.suggestions ?? []).length > 0);
     const request = agent.client.requests[0]?.messages[0]?.content ?? "";
-    assert.match(request, /## 环境信息/);
+    // 语义检索（D161）：命中时是召回资产，没命中回退全量目录——两条路径都得有环境信息
+    assert.match(request, /## 环境信息|### 语义检索命中的资产/);
     assert.doesNotMatch(request, /### 当前协议/);
     assert.match(agent.client.requests[0]?.system ?? "", /## sql 步骤：用 <query>/);
     assert.equal(agent.info.kind, "model");

@@ -47,7 +47,8 @@ import { extractSqlRefs } from "./sqlrefs.ts";
 export interface CheckEnv {
   datasources: Map<string, { dialect: string; defaultRisk?: RiskLevel; forceReview?: boolean; maxRows?: number; requiresSqlRewrite?: boolean }>;
   /** 表名 → 登记的列名。 */
-  registeredTables: Map<string, string[]>;
+  registeredTables: Map<string, string[]>;  /** 表名 → 所在数据源（D162 范围收口）；不给时只靠数据源检查兜底。 */
+  tableDatasources?: Map<string, string>;
   tools: Set<string>;
   renderTargets: Set<string>;
   /** 已登记的凭据引用，如 secret:ERP_API_KEY、caller:cookie。 */

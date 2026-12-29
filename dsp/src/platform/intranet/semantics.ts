@@ -24,14 +24,31 @@
 import { notConnected, notConnectedError } from "./not-connected.ts";
 import type { CheckEnv } from "../../protocol/rules.ts";
 import type { SemanticsPort } from "../ports.ts";
+import type { SemanticRetrievalPort } from "../retrieval.ts";
 import type { AgentCatalog } from "../types.ts";
 
 export const SEMANTICS_SPEC = { port: "语义层登记（SemanticsPort）", file: "semantics.ts", todo: "精确目录：listTables / listColumns / enumValues / definitionsFingerprint（平台精确目录 REST 或只读直查语义库；禁止 MCP 检索充数）" } as const;
 export const ENVIRONMENT_SPEC = { port: "校验环境（CheckEnv）", file: "semantics.ts", todo: "由数据源目录、表与字段定义、凭据登记拼出编译器的校验环境" } as const;
 export const CATALOG_SPEC = { port: "给模型的环境信息", file: "semantics.ts", todo: "把数据源、表、列、枚举取值、指标口径写成一段文本给模型" } as const;
+export const RETRIEVAL_SPEC = { port: "语义检索（SemanticRetrievalPort）", file: "semantics.ts", todo: "适配语义平台的聚合检索（/api/v1/semantic/retrieve：query + datasource_ids + kinds，每项回填 datasource_id；核心只依赖端口，不依赖 MCP/ES）" } as const;
 
 export function createIntranetSemanticsPort(): SemanticsPort {
   return notConnected<SemanticsPort>(SEMANTICS_SPEC);
+}
+
+/**
+ * 语义检索（决策 D161）：没接上时 available 恒为 false——核心自动回退到全量目录（降级契约 S10）。
+ * 接上后返回平台的聚合检索实现：datasource_ids 必填、每项回填 datasource_id，核心会再校验一次隔离。
+ */
+export function createIntranetRetrievalPort(): SemanticRetrievalPort {
+  return {
+    available() {
+      return false;
+    },
+    async retrieve() {
+      throw notConnectedError(RETRIEVAL_SPEC, "retrieve");
+    },
+  };
 }
 
 /** 校验环境每次编译取一次：没接上时编译就报“未对接”，不要给一份空的目录（那样报的是“数据源未登记”，会误导）。 */

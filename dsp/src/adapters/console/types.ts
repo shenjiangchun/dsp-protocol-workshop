@@ -321,7 +321,7 @@ export interface PreviewView {
 }
 
 // 离线智能体的类型与它的代码放在一起（agent/types.ts）；这里原样再导出，页面只认这一个入口。
-export type { AgentInfo, Change, ConversationTurn, ConverseView, Draft, FinishView, HistoryEntry, Mods, SimilarView, SpecLine, TemplateId } from "./agent/types.ts";
+export type { AgentInfo, Change, ClarifyQuestion, ConversationTurn, ConverseView, Draft, FinishView, HistoryEntry, Mods, SimilarView, SpecLine, TemplateId } from "./agent/types.ts";
 
 // ───────────── 调用与审计 ─────────────
 

@@ -124,6 +124,8 @@ export function consoleEnv(): CheckEnv {
     registeredTables: new Map(
       CONSOLE_DATASOURCES.flatMap((ds) => ds.tables.map((table) => [table.name, table.columns.map((column) => column.name)] as const)),
     ),
+    // 表名 → 数据源：数据源范围收口时按它筛表（决策 D162）
+    tableDatasources: new Map(CONSOLE_DATASOURCES.flatMap((ds) => ds.tables.map((table) => [table.name, ds.id] as const))),
   };
 }
 

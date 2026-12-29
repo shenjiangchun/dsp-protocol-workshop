@@ -23,7 +23,7 @@ import { createNullScheduler, createPlatform } from "../../platform/index.ts";
 import type { LlmPort, Platform, PlatformOptions, StorageInfo } from "../../platform/index.ts";
 import { FILES_PREFIX } from "../../gateway/types.ts";
 import { CONSOLE_DATASOURCES, consoleEnv, consoleEnumValues, createConsoleToolPorts } from "./demodata.ts";
-import { consoleSemanticsPort } from "./semantics.ts";
+import { consoleRetrievalPort, consoleSemanticsPort } from "./semantics.ts";
 import { createConsoleGateway } from "./router.ts";
 import { createOfflineAgent } from "./agent/index.ts";
 import { createModelAgent } from "./agent/model/agent.ts";
@@ -202,6 +202,8 @@ export async function createConsoleState(options: ConsoleOptions = {}): Promise<
   const definitions = options.definitions ?? platform.definitions;
   if (definitions !== undefined) state.definitions = definitions;
   if (platform.catalog !== undefined) state.catalog = platform.catalog;
+  // 语义检索（决策 D161）：内网用对接层的适配（没接上时 available=false，核心自动回退全量目录）；本机用演示检索
+  state.retrieval = platform.retrieval ?? (intranet ? undefined : consoleRetrievalPort());
   // 演示数据只种在本机：内网的库里不放编造的服务与调用记录
   if (!intranet) await seedConsole(state, { history: options.history, now: now(), days: options.historyDays });
   // 种子服务就位后对账异步任务：上次没跑完的纯读任务重跑，含写操作的标中断（决策 D132）

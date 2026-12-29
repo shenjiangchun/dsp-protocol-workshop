@@ -29,7 +29,7 @@ import { PERMISSION_SPEC, createIntranetPermissionPort } from "./permission.ts";
 import { DATASOURCE_SPEC, QUERY_SPEC, createIntranetDatasourcePort, createIntranetQueryPort } from "./query.ts";
 import { createIntranetRenderPort } from "./render.ts";
 import { createIntranetSandbox } from "./sandbox.ts";
-import { CATALOG_SPEC, ENVIRONMENT_SPEC, SEMANTICS_SPEC, createIntranetCatalog, createIntranetCheckEnv, createIntranetSemanticsPort } from "./semantics.ts";
+import { CATALOG_SPEC, ENVIRONMENT_SPEC, RETRIEVAL_SPEC, SEMANTICS_SPEC, createIntranetCatalog, createIntranetCheckEnv, createIntranetRetrievalPort, createIntranetSemanticsPort } from "./semantics.ts";
 
 /** 必须给的选项：缺了直接停，说明给哪一个。 */
 function requireOption(value: string | undefined, name: string, what: string): string {
@@ -90,10 +90,11 @@ export async function createIntranetPlatform(options: PlatformOptions): Promise<
     ...(model === undefined ? {} : { llm: model.llm, model: model.info }),
     envSource: createIntranetCheckEnv(),
     catalog: createIntranetCatalog(),
+    retrieval: createIntranetRetrievalPort(),
     kernelStore: createKernelLedger({ url: mysqlUrl, env: options.env ?? {} }),
     scheduleLease: mysql.scheduleLease,
     // 接好一项就从这里去掉一项（文件类渲染与脚本沙箱已内置，不占名额）
-    pending: [AUTH_SPEC, QUERY_SPEC, DATASOURCE_SPEC, SEMANTICS_SPEC, ENVIRONMENT_SPEC, CATALOG_SPEC, PERMISSION_SPEC, CREDENTIAL_SPEC].map(pendingLabel),
+    pending: [AUTH_SPEC, QUERY_SPEC, DATASOURCE_SPEC, SEMANTICS_SPEC, ENVIRONMENT_SPEC, CATALOG_SPEC, RETRIEVAL_SPEC, PERMISSION_SPEC, CREDENTIAL_SPEC].map(pendingLabel),
     close: () => mysql.close(),
   };
 }

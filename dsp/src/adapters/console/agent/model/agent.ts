@@ -6,20 +6,22 @@
  */
 import { DspError } from "../../../../core/errors.ts";
 import type { Issue } from "../../../../core/errors.ts";
+import { createCompiler } from "../../../../adapters/compiler.ts";
 import type { Product } from "../../../../core/types.ts";
 import type { Table } from "../../../../core/table.ts";
 import type { CompleteResult, MessagesClient, ModelGatewayFailure } from "../../../../platform/ports.ts";
 import { allSteps } from "../../../../protocol/graph.ts";
 import { ruleOf } from "../../../../protocol/model.ts";
-import type { CompileResult } from "../../../../runtime-contract.ts";
+import type { Compiler, CompileResult } from "../../../../runtime-contract.ts";
 import { latestOf } from "../../services.ts";
 import type { ConsoleAgent, ConsoleState } from "../../state.ts";
 import type { AgentInfo, ConverseView, Draft, HistoryEntry } from "../../types.ts";
+import type { CheckEnv } from "../../../../protocol/rules.ts";
 import { loadXml, previewOf } from "../../views.ts";
 import { diffXml } from "../diff.ts";
 import { carryTests, staleTests } from "../index.ts";
 import type { StaleTest } from "../index.ts";
-import { catalogText, MAX_HISTORY, servicesText, toolText, turnText } from "./context.ts";
+import { catalogText, MAX_HISTORY, retrievalText, servicesText, toolText, turnText } from "./context.ts";
 import { describe, suggestFor } from "./describe.ts";
 import { ASKED, apiNotWanted, missingDelivery, missingExposure, unwantedExposure } from "./expose.ts";
 import { generate } from "./generate.ts";
@@ -116,6 +118,20 @@ interface Target {
   name: string;
   version: number;
   xml?: string;
+}
+
+/** 数据源范围收口（决策 D162）：过滤校验环境——范围外的数据源直接「未登记」拒绝；表按 tableDatasources 映射过滤（环境没给映射时靠数据源检查兜底）。 */
+function scopeEnv(env: CheckEnv, range: readonly string[]): CheckEnv {
+  const allowed = new Set(range);
+  const tableDs = env.tableDatasources;
+  return {
+    ...env,
+    datasources: new Map([...env.datasources].filter(([id]) => allowed.has(id))),
+    registeredTables: new Map([...env.registeredTables].filter(([table]) => {
+      const ds = tableDs?.get(table);
+      return ds === undefined || allowed.has(ds);
+    })),
+  };
 }
 
 async function targetOf(state: ConsoleState, id: string | undefined): Promise<Target | undefined> {
@@ -224,8 +240,8 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
   };
 
   /** 一版协议 → 页面视图：编译、预览、人话说明；是已有服务就再给出相对最新版本的改动。 */
-  const present = async (state: ConsoleState, xml: string, target: Target | undefined, outcome: Outcome): Promise<ConverseView> => {
-    const compiled = await state.compiler.compile(xml);
+  const present = async (state: ConsoleState, xml: string, target: Target | undefined, outcome: Outcome, compiler?: Compiler): Promise<ConverseView> => {
+    const compiled = await (compiler ?? state.compiler).compile(xml);
     const doc = loadXml(xml).doc;
     return {
       reply: outcome.reply,
@@ -266,16 +282,41 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
 
     const current = draft.xml ?? target?.xml;
     const note = target === undefined ? "这是之前一起写的草稿，还没保存；在它的基础上改。" : `这是「${target.name}」的最新版本（v${target.version}）；保持它的 id，只改要求里说到的地方。`;
+    // 数据源范围（决策 D162）：检索、环境信息、编译校验都收口到范围内；换范围由页面显式操作并清空草稿
+    const range = draft.datasourceIds;
+    const allIds = [...state.env.datasources.keys()];
+    // 语义检索（决策 D161/D164）：按范围召回相关资产；不可用/超时回退全量目录，回复里说明
+    let retrievalSection = "";
+    let retrievalFallback = false;
+    const retrieval = state.retrieval;
+    if (retrieval !== undefined && retrieval.available()) {
+      try {
+        const result = await retrieval.retrieve({ query: text, datasourceIds: range ?? allIds, topK: 10 });
+        const allowed = new Set(range ?? allIds);
+        retrievalSection = retrievalText(result.items.filter((item) => allowed.has(item.datasourceId)));
+      } catch {
+        retrievalFallback = true;
+      }
+    } else {
+      retrievalFallback = true;
+    }
+    // 澄清（决策 D163）：answers 回传、澄清轮次上限 3——超了必须直接给协议
+    const forced = (draft.clarifyRounds ?? 0) >= 3;
+    const answersText = draft.answers === undefined || Object.keys(draft.answers).length === 0
+      ? ""
+      : `\n\n用户对上一轮澄清问题的回答：\n${Object.entries(draft.answers).map(([id, value]) => `- ${id}：${Array.isArray(value) ? value.join("、") : value}`).join("\n")}`;
     const request = turnText({
-      // 环境信息：对接层给了（内网的语义资产）就用它，没有用演示目录
-      environment: [state.catalog === undefined ? catalogText(state.now(), state.env) : await state.catalog(state.now()), toolText(state.env), await servicesText(state)].join("\n"),
+      // 环境信息：检索命中了用召回资产（替代全量清单）；没命中或不可用回退全量目录（决策 D161/D164/S10）
+      environment: [retrievalSection !== "" ? retrievalSection : (state.catalog === undefined ? catalogText(state.now(), state.env, range) : await state.catalog(state.now(), range)), toolText(state.env), await servicesText(state)].join("\n"),
       ...(current === undefined ? {} : { current: { xml: current, note } }),
       history,
-      message: text,
+      message: text + answersText + (forced ? "\n\n（此前已经澄清过 3 轮，这一轮必须直接给出完整协议；还没确认的地方写进 notDone。）" : ""),
     });
     // 编译之外再守一条：这个服务已有的验收用例会原样带过来，步骤 id 被改名它们就跑不了。用户没要求改步骤名，让模型改回去
+    // 数据源范围收口（决策 D162）：有范围时用范围过滤后的校验环境编译——范围外的数据源与表直接「未登记」拒绝
+    const scopedCompiler = range === undefined ? undefined : createCompiler(scopeEnv(state.env, range));
     const compile = async (xml: string): Promise<CompileResult> => {
-      const compiled = await state.compiler.compile(xml);
+      const compiled = await (scopedCompiler ?? state.compiler).compile(xml);
       const id = loadXml(xml).doc?.id;
       const previous = id === undefined ? undefined : (target?.id === id ? target : await targetOf(state, id))?.xml;
       if (previous === undefined || compiled.errors.length > 0) return compiled;
@@ -330,11 +371,26 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     const notDone = final.meta?.notDone ?? NONE;
     const summary = final.prose === "" ? (final.xml === undefined ? "没有生成协议。" : "给出了一版协议。") : final.prose;
     const nextHistory = [...history, historyEntry("user", text, 500), historyEntry("agent", summary)].slice(-MAX_HISTORY);
+    const retrievalNote = retrievalFallback ? "（语义检索不可用，已按全量目录生成。）" : "";
+
+    // 澄清（决策 D163）：模型要补充信息且没给出协议 → need_input，先问不猜；澄清轮次超限时不拦
+    const questions = final.meta?.questions ?? [];
+    if (final.xml === undefined && questions.length > 0 && !forced) {
+      return {
+        status: "need_input",
+        questions,
+        reply: `${final.prose === "" ? "还差一点信息，先确认几件事：" : final.prose}${retrievalNote === "" ? "" : `\n\n${retrievalNote}`}`,
+        draft: { ...draft, mods: {}, answers: {}, clarifyRounds: (draft.clarifyRounds ?? 0) + 1, history: nextHistory },
+        understood: done,
+        missed: notDone,
+        suggestions: [],
+      };
+    }
 
     if (final.xml === undefined) {
       // 模型判断做不了，或者没写出协议
       return {
-        reply: final.prose === "" ? "我这次没有生成协议。" : final.prose,
+        reply: `${final.prose === "" ? "我这次没有生成协议。" : final.prose}${retrievalNote === "" ? "" : `\n\n${retrievalNote}`}`,
         draft: { ...draft, mods: {}, history: nextHistory },
         understood: done,
         missed: notDone,
@@ -352,7 +408,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     const unchanged = clean && current !== undefined && sameProtocol(xml, current);
     if (unchanged) xml = current;
 
-    const lines = [final.prose];
+    const lines = [retrievalNote === "" ? final.prose : `${retrievalNote}\n\n${final.prose}`];
     // 提醒检查结果的那一轮不算“按反馈改”
     const repairs = generation.rounds.length - 1 - (generation.reminded ? 1 : 0);
     if (repairs > 0) {
@@ -403,7 +459,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
       sqlSteps: sqlSteps.filter((step) => step.body.kind === "sql" && step.body.query === undefined).length,
       reminded: generation.reminded,
     });
-    return present(state, xml, existing, { reply: lines.join("\n\n"), understood: done, missed: notDone, history: nextHistory });
+    return present(state, xml, existing, { reply: lines.join("\n\n"), understood: done, missed: notDone, history: nextHistory }, scopedCompiler);
   }
 
   return { info, converse };

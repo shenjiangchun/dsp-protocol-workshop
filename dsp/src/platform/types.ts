@@ -7,6 +7,7 @@ import type { EnumValuesProvider } from "../gateway/types.ts";
 import type { MonitorStore } from "../monitor/types.ts";
 import type { RegistryStore } from "../registry/types.ts";
 import type { ArtifactStore, Authenticator, CachePort, JobStore, LlmPort, MessagesClient, NotifyPort, RateLimiter, ScheduleLease, SchedulerPort, ToolPorts } from "./ports.ts";
+import type { SemanticRetrievalPort } from "./retrieval.ts";
 import type { SessionPort } from "./session.ts";
 import type { OutboundAllowlist } from "./local/http-client.ts";
 import type { KernelLedger } from "./kernel-store.ts";
@@ -45,8 +46,8 @@ export interface PlatformModel {
   line: string;
 }
 
-/** 给模型看的环境信息：数据源、表、列、枚举、指标口径，写成一段文本放进系统提示词。 */
-export type AgentCatalog = (now: Date) => string | Promise<string>;
+/** 给模型看的环境信息：数据源、表、列、枚举、指标口径，写成一段文本放进系统提示词。datasourceIds 给定时只列范围内（决策 D162）。 */
+export type AgentCatalog = (now: Date, datasourceIds?: readonly string[]) => string | Promise<string>;
 
 export interface Platform {
   readonly mode: PlatformMode;
@@ -86,6 +87,8 @@ export interface Platform {
   readonly enumValues?: EnumValuesProvider;
   /** 语义平台上各定义的当前版本与指纹（详情页的口径巡检用，见 protocol/caliber.ts）；没给只比较版本之间。 */
   readonly definitions?: DefinitionFingerprints;
+  /** 语义检索（决策 D161）：按用户问题召回相关的表/列/指标/术语；不可用时回退全量目录。内网适配语义平台，本机是演示实现。 */
+  readonly retrieval?: SemanticRetrievalPort;
   /** 对话内核（Keel）命令账本的库：地址、表名后缀、连接与建表；没接库就没有（账本在内存里）。 */
   readonly kernelStore?: KernelLedger;
   /** 多节点的定时租约；单进程的内存租约由装配层自己建。 */

@@ -21,6 +21,7 @@ import type { Platform } from "../types.ts";
 import { SESSION_COOKIE } from "../ports.ts";
 import type { ToolPorts } from "../ports.ts";
 import { AUTH_SPEC, createIntranetAuthenticator, createIntranetSession } from "./auth.ts";
+import { createIntranetSsoProvider } from "./sso.ts";
 import { createIntranetCache, createIntranetRateLimiter } from "./cache.ts";
 import { CREDENTIAL_SPEC, createIntranetCredentialPort } from "./credentials.ts";
 import { createIntranetFileParser } from "./files.ts";
@@ -91,6 +92,8 @@ export async function createIntranetPlatform(options: PlatformOptions): Promise<
     envSource: createIntranetCheckEnv(),
     catalog: createIntranetCatalog(),
     retrieval: createIntranetRetrievalPort(),
+    // 单点登录（决策 D165）：未对接的桩一律没配好、不认人；外部 overlay 换真实实现
+    sso: createIntranetSsoProvider(),
     kernelStore: createKernelLedger({ url: mysqlUrl, env: options.env ?? {} }),
     scheduleLease: mysql.scheduleLease,
     // 接好一项就从这里去掉一项（文件类渲染与脚本沙箱已内置，不占名额）

@@ -17,9 +17,11 @@ import { CONSOLE_DATASOURCES } from "./demodata.ts";
 import { auditRows, callRows, monitorView, rangeOf, serviceNames } from "./monitor.ts";
 import { callStats, listServices, serviceDetail } from "./services.ts";
 import { consoleUserOf, denyCrossSite, loginCookie, logoutCookie, secureCookie } from "./session.ts";
+import { ssoCallback, ssoLogin, ssoLogout } from "./sso-routes.ts";
 import type { ConsoleState } from "./state.ts";
 import { debugView, loadXml, previewOf, stepsView } from "./views.ts";
 import { presentedToken } from "../../platform/ports.ts";
+import type { SessionUser } from "../../platform/session.ts";
 
 type Body = Record<string, unknown>;
 
@@ -88,15 +90,28 @@ async function session(ctx: Ctx): Promise<unknown> {
   const notice = agent.kind === "model"
     ? `演示环境：数据与调用历史是编造的。智能体接了模型网关（${agent.model ?? ""}），写出来的协议同样要过编译器、要调试。`
     : "演示环境：数据与调用历史是编造的；智能体是离线规则版，没有接模型网关。";
-  return { user, accounts: ctx.state.users, notice, agent };
+  // 单点登录（决策 D165）：页面按 configured 决定显示 SSO 按钮还是账号卡片；login 是发起跳转的路径
+  const configured = ctx.state.sso?.isConfigured() === true;
+  return { user, accounts: ctx.state.users, notice, agent, sso: { configured, ...(configured ? { login: `${ctx.state.basePath}/console/api/sso/login` } : {}) } };
 }
 
 async function login(ctx: Ctx): Promise<Raw> {
+  // 单点登录环境（决策 D165）：devLogin 是仅本地联调的换令牌入口；生产没提供 devLogin 时页面登录一律 400
+  const sso = ctx.state.sso;
+  const dev = sso !== undefined && sso.isConfigured() ? sso.devLogin : undefined;
+  if (sso !== undefined && sso.isConfigured() && dev === undefined) {
+    return { raw: fail("INPUT", 400, "这个环境不支持页面登录", "从平台的单点登录进入") };
+  }
+  const secure = secureCookie(ctx.req, ctx.state.trustedProxies);
+  if (dev !== undefined) {
+    const result = await dev(str(ctx.body.userId) ?? "");
+    if (result === null) return { raw: fail("INPUT", 400, `没有这个账号：${str(ctx.body.userId) ?? ""}`, "只认本地联调登记的账号") };
+    return { raw: json(200, { user: consoleUserOf(ctx.state.users, result.user) }, { "Set-Cookie": loginCookie(result.token, ctx.state.cookieName, ctx.state.basePath, secure) }) };
+  }
   const login = ctx.state.session.login;
   if (login === undefined) return { raw: fail("INPUT", 400, "这个环境不支持页面登录", "从平台的单点登录进入") };
   const result = await login({ headers: ctx.req.headers, cookies: ctx.req.cookies, account: str(ctx.body.userId) ?? "" });
   if (result === null) return { raw: fail("INPUT", 400, `没有这个演示账号：${str(ctx.body.userId) ?? ""}`, "从账号列表里选一个") };
-  const secure = secureCookie(ctx.req, ctx.state.trustedProxies);
   return { raw: json(200, { user: consoleUserOf(ctx.state.users, result.user) }, { "Set-Cookie": loginCookie(result.token, ctx.state.cookieName, ctx.state.basePath, secure) }) };
 }
 
@@ -412,6 +427,9 @@ interface Route {
 
 const ROUTES: readonly Route[] = [
   { method: "GET", pattern: "/session", public: true, run: session },
+  { method: "GET", pattern: "/sso/login", public: true, run: ssoLogin },
+  { method: "GET", pattern: "/sso/callback", public: true, run: ssoCallback },
+  { method: "POST", pattern: "/sso/logout", public: true, run: ssoLogout },
   { method: "POST", pattern: "/login", public: true, run: login },
   { method: "POST", pattern: "/logout", public: true, run: logout },
   { method: "GET", pattern: "/datasources", run: datasources },

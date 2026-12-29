@@ -216,19 +216,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -237,19 +245,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D156 | 建服务的历史会话可回看：每轮记一条（消息、回复、当时的协议、服务标识），侧栏「会话记录」点一条载入调试区；GET /console/api/agent/history；未登记数据源错误列出已登记清单、环境信息明写「只能用清单里的 id」；内存保存重启清空 | 用户 | 你问「为什么不能查看建服务的历史会话」；与 D155 同属对话可见性 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
@@ -259,19 +275,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -280,19 +304,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D155 | 对话过程可见：新建服务页状态行按阶段走、思考过程默认折叠可展开（模型正文增量 + 每轮协议）；generate 进度事件、converse 第四参、agent/converse 的 SSE 分支、页面 converseStream | 用户 | 你提出「永远只显示模型正在写协议」要改成可见进展与中间产物；探索语义与写协议共用一条路 |
 | D156 | 建服务的历史会话可回看：每轮记一条（消息、回复、当时的协议、服务标识），侧栏「会话记录」点一条载入调试区；GET /console/api/agent/history；未登记数据源错误列出已登记清单、环境信息明写「只能用清单里的 id」；内存保存重启清空 | 用户 | 你问「为什么不能查看建服务的历史会话」；与 D155 同属对话可见性 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
@@ -303,19 +335,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -324,19 +364,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D156 | 建服务的历史会话可回看：每轮记一条（消息、回复、当时的协议、服务标识），侧栏「会话记录」点一条载入调试区；GET /console/api/agent/history；未登记数据源错误列出已登记清单、环境信息明写「只能用清单里的 id」；内存保存重启清空 | 用户 | 你问「为什么不能查看建服务的历史会话」；与 D155 同属对话可见性 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
@@ -346,19 +394,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -367,19 +423,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D149 | 外网修复包 P0-1：数据源登记 requiresSqlRewrite；编译期从 CheckEnv 盖到计划，运行期适配器没实现 authorizeSql 一律拒绝，禁止回退表级 check | 开发 | 只接表级 check 会静默丢行级权限 |
 | D150 | 外网修复包 P0-2：authorizeSql 放行必带语句，只回「允许」不给语句按适配器协议错误拒绝执行（fail-closed） | 开发 | 走重写入口就交语句 |
 | D151 | 外网修复包 P0-3：截断上限取步骤/平台/数据源三者最小值（DatasourceInfo.maxRows → datasourceMaxRows）；适配器行数等于上限时置 truncated；补 9999/10000/10001 边界测试 | 开发 | 平台源静默压一万行，边界会误判 |
@@ -396,19 +460,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -417,19 +489,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D156 | 建服务的历史会话可回看：每轮记一条（消息、回复、当时的协议、服务标识），侧栏「会话记录」点一条载入调试区；GET /console/api/agent/history；未登记数据源错误列出已登记清单、环境信息明写「只能用清单里的 id」；内存保存重启清空 | 用户 | 你问「为什么不能查看建服务的历史会话」；与 D155 同属对话可见性 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
@@ -439,19 +519,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -460,19 +548,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D155 | 对话过程可见：新建服务页状态行按阶段走、思考过程默认折叠可展开（模型正文增量 + 每轮协议）；generate 进度事件、converse 第四参、agent/converse 的 SSE 分支、页面 converseStream | 用户 | 你提出「永远只显示模型正在写协议」要改成可见进展与中间产物；探索语义与写协议共用一条路 |
 | D156 | 建服务的历史会话可回看：每轮记一条（消息、回复、当时的协议、服务标识），侧栏「会话记录」点一条载入调试区；GET /console/api/agent/history；未登记数据源错误列出已登记清单、环境信息明写「只能用清单里的 id」；内存保存重启清空 | 用户 | 你问「为什么不能查看建服务的历史会话」；与 D155 同属对话可见性 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
@@ -483,19 +579,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -504,19 +608,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D156 | 建服务的历史会话可回看：每轮记一条（消息、回复、当时的协议、服务标识），侧栏「会话记录」点一条载入调试区；GET /console/api/agent/history；未登记数据源错误列出已登记清单、环境信息明写「只能用清单里的 id」；内存保存重启清空 | 用户 | 你问「为什么不能查看建服务的历史会话」；与 D155 同属对话可见性 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
@@ -526,19 +638,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -547,19 +667,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D148 | 探索性测试发现两处真实缺陷：① 宿主前缀下下载/交付地址缺前缀（deliver.ts 硬编码 FILES_PREFIX）→ GatewayOptions.basePath 贯通网关与 MCP 交付；② 前缀下上传被当 JSON 解析（http-server 按裸路径判 raw）→ toGatewayRequest 等支持 basePath。另修文档漂移：表 3-14 十七个端口 → 二十二个端口契约，表 3-18 补 session.ts，架构测试表述与演示图过时句一并改 | 开发 | 宿主契约 13 项实测全过；intranet 启动 CheckEnv 未对接时按设计 fail-closed；Git Bash 路径转换被配置守卫正确拒绝 |
 | D149 | 外网修复包 P0-1：数据源登记 requiresSqlRewrite；编译期从 CheckEnv 盖到计划，运行期适配器没实现 authorizeSql 一律拒绝，禁止回退表级 check | 开发 | 只接表级 check 会静默丢行级权限 |
 | D150 | 外网修复包 P0-2：authorizeSql 放行必带语句，只回「允许」不给语句按适配器协议错误拒绝执行（fail-closed） | 开发 | 走重写入口就交语句 |
@@ -577,19 +705,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -598,19 +734,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D156 | 建服务的历史会话可回看：每轮记一条（消息、回复、当时的协议、服务标识），侧栏「会话记录」点一条载入调试区；GET /console/api/agent/history；未登记数据源错误列出已登记清单、环境信息明写「只能用清单里的 id」；内存保存重启清空 | 用户 | 你问「为什么不能查看建服务的历史会话」；与 D155 同属对话可见性 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
@@ -620,19 +764,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -641,19 +793,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D155 | 对话过程可见：新建服务页状态行按阶段走、思考过程默认折叠可展开（模型正文增量 + 每轮协议）；generate 进度事件、converse 第四参、agent/converse 的 SSE 分支、页面 converseStream | 用户 | 你提出「永远只显示模型正在写协议」要改成可见进展与中间产物；探索语义与写协议共用一条路 |
 | D156 | 建服务的历史会话可回看：每轮记一条（消息、回复、当时的协议、服务标识），侧栏「会话记录」点一条载入调试区；GET /console/api/agent/history；未登记数据源错误列出已登记清单、环境信息明写「只能用清单里的 id」；内存保存重启清空 | 用户 | 你问「为什么不能查看建服务的历史会话」；与 D155 同属对话可见性 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
@@ -664,19 +824,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -685,19 +853,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D156 | 建服务的历史会话可回看：每轮记一条（消息、回复、当时的协议、服务标识），侧栏「会话记录」点一条载入调试区；GET /console/api/agent/history；未登记数据源错误列出已登记清单、环境信息明写「只能用清单里的 id」；内存保存重启清空 | 用户 | 你问「为什么不能查看建服务的历史会话」；与 D155 同属对话可见性 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
@@ -707,19 +883,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -728,19 +912,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D149 | 外网修复包 P0-1：数据源登记 requiresSqlRewrite；编译期从 CheckEnv 盖到计划，运行期适配器没实现 authorizeSql 一律拒绝，禁止回退表级 check | 开发 | 只接表级 check 会静默丢行级权限 |
 | D150 | 外网修复包 P0-2：authorizeSql 放行必带语句，只回「允许」不给语句按适配器协议错误拒绝执行（fail-closed） | 开发 | 走重写入口就交语句 |
 | D151 | 外网修复包 P0-3：截断上限取步骤/平台/数据源三者最小值（DatasourceInfo.maxRows → datasourceMaxRows）；适配器行数等于上限时置 truncated；补 9999/10000/10001 边界测试 | 开发 | 平台源静默压一万行，边界会误判 |
@@ -757,19 +949,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -778,19 +978,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D156 | 建服务的历史会话可回看：每轮记一条（消息、回复、当时的协议、服务标识），侧栏「会话记录」点一条载入调试区；GET /console/api/agent/history；未登记数据源错误列出已登记清单、环境信息明写「只能用清单里的 id」；内存保存重启清空 | 用户 | 你问「为什么不能查看建服务的历史会话」；与 D155 同属对话可见性 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
@@ -800,19 +1008,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -821,19 +1037,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D155 | 对话过程可见：新建服务页状态行按阶段走、思考过程默认折叠可展开（模型正文增量 + 每轮协议）；generate 进度事件、converse 第四参、agent/converse 的 SSE 分支、页面 converseStream | 用户 | 你提出「永远只显示模型正在写协议」要改成可见进展与中间产物；探索语义与写协议共用一条路 |
 | D156 | 建服务的历史会话可回看：每轮记一条（消息、回复、当时的协议、服务标识），侧栏「会话记录」点一条载入调试区；GET /console/api/agent/history；未登记数据源错误列出已登记清单、环境信息明写「只能用清单里的 id」；内存保存重启清空 | 用户 | 你问「为什么不能查看建服务的历史会话」；与 D155 同属对话可见性 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
@@ -844,19 +1068,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -865,19 +1097,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D156 | 建服务的历史会话可回看：每轮记一条（消息、回复、当时的协议、服务标识），侧栏「会话记录」点一条载入调试区；GET /console/api/agent/history；未登记数据源错误列出已登记清单、环境信息明写「只能用清单里的 id」；内存保存重启清空 | 用户 | 你问「为什么不能查看建服务的历史会话」；与 D155 同属对话可见性 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
@@ -887,19 +1127,27 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D157 | 统一配置读取：进程环境 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值；默认仓库根 .env，DSP_ENV_FILE 显式指定，DSP_ENV_FILE_REQUIRED=1 缺即失败；只读白名单键；密钥不进说明 | 开发 | 外网需求 2026-12-29；start.ts 改 await loadPlatformCli 并打印配置来源 |
 | D158 | 配置中心扩展接口：ConfigProvider{name, load, watch?} + registerConfigProvider + DSP_CONFIG_PROVIDER；没登记/不可用回退 .env 并写日志；核心不引入任何配置中心 SDK | 开发 | 只设计不实现，外部 overlay 注入 |
 | D159 | 真实华为 SSO 契约：intranet/sso.ts 的 SsoProvider + SSO_ENV 三键进白名单；核心不写华为域名与 W3 参数；devLogin 仅本地；未对接桩一律没配好、不认人 | 开发 | 生产须配 authorize/logout 地址并关 devLogin |
@@ -908,17 +1156,25 @@
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D160 | 对话回复附试运行样例：表格前 3 行附在回复里（机密/秘密级不附、指路调试面板）；语言参考补「没有手工 SQL 输入框」；验收等待上限 150→240 秒 | 用户 | 你问「为什么不能帮我查询」：模型不直查是设计（只编排协议），试运行数据其实已查到，补上展示；harness 是命令账本不是 SQL 执行器 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 | D161 | 语义检索端口：platform/retrieval.ts 契约 + available() 降级 + 隔离强制（datasourceIds 必填、回填二次校验）；内网桩 available=false、演示检索（中文 2 字滑动窗口） | 开发 | 检索找相关、目录把关；不可用回退全量目录并写明 |
 | D162 | 数据源范围：Draft.datasourceIds + 页面多选（记住上次）+ 换范围清上下文；范围收口三层（检索/环境信息/范围过滤的编译环境，CheckEnv.tableDatasources） | 开发 | 范围外数据源与表编译直接「未登记」拒绝 |
 | D163 | 结构化澄清：questions 进回复 json、status=need_input 不生成协议、answers 下轮回传、轮次上限 3 强制生成、页面卡片必填门 | 开发 | 提示词列六条触发规则 |
 | D164 | 检索接入上下文：命中替代全量目录（分段 payload 精简）、没命中/不可用回退；提示词加检索格式与「线索非事实源」 | 开发 | S2/S5/S8/S9 平台侧 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
+| D165 | 单点登录页面框架：SsoProvider 契约提到 platform/sso.ts；console 三入口（login 带 state 302、callback 换票下 Cookie、logout 跳提供方）+ session 暴露 configured/login + 登录页 SSO 按钮；生产无 devLogin 时页面登录 400 | 用户 | 内网注入真实实现即得真实 SSO Cookie；核心零华为依赖 |
 

@@ -10,7 +10,7 @@ import { PLATFORM_ENV } from "../src/platform/config.ts";
 import { configProviderFactories, registerConfigProvider } from "../src/platform/config-provider.ts";
 import type { ConfigProvider } from "../src/platform/config-provider.ts";
 import { createIntranetSsoProvider, ssoDevLoginEnabled } from "../src/platform/intranet/sso.ts";
-import type { SsoProvider } from "../src/platform/intranet/sso.ts";
+import type { SsoProvider } from "../src/platform/sso.ts";
 
 const tmp = (): string => mkdtempSync(join(tmpdir(), "dsp-config-"));
 const cleanup = (dir: string): void => rmSync(dir, { recursive: true, force: true });

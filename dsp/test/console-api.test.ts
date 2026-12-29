@@ -4,6 +4,7 @@ import { after, before, describe, it } from "node:test";
 import { startConsole } from "../src/adapters/console/index.ts";
 import type { ConsoleHandle } from "../src/adapters/console/index.ts";
 import type { ConsoleAgent } from "../src/adapters/console/state.ts";
+import type { SsoProvider } from "../src/platform/sso.ts";
 
 interface Reply {
   status: number;
@@ -446,6 +447,56 @@ describe("控制台：页面接口、MCP 入口与静态页面", () => {
       const history = (await historyResponse.json()) as { turns: Array<{ message: string; reply: string }> };
       assert.ok(history.turns.some((turn) => turn.message === "现在哪些数据能用？"), "这一轮进了会话记录");
       assert.match(history.turns[0]?.reply ?? "", /环境里可用的表和字段/);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it("单点登录框架（D165）：session 暴露配置、login 跳转、callback 换票、logout 跳转、页面登录被门禁", async () => {
+    const fakeSso: SsoProvider = {
+      name: "fake-w3",
+      isConfigured: () => true,
+      buildAuthorizeUrl: ({ returnTo, state }) => `https://w3.example/authorize?redirect=${returnTo}&state=${state}`,
+      buildLogoutUrl: ({ returnTo }) => `https://w3.example/logout?back=${returnTo}`,
+      async authenticate() {
+        return null;
+      },
+      async callback(input) {
+        const code = input.query.code;
+        if (Array.isArray(code) || code === undefined) return null;
+        return { user: { id: "s00807290", roles: [], isAdmin: true }, token: `ticket-${code}` };
+      },
+    };
+    const handle = await startConsole({ port: 0, history: false, sso: fakeSso });
+    try {
+      // session 暴露配置与登录路径（用本实例的地址，不用共享实例）
+      const seen = await fetch(`${handle.url}/console/api/session`);
+      const ssoView = ((await seen.json()) as { sso: { configured: boolean; login: string } }).sso;
+      assert.equal(ssoView.configured, true);
+      assert.match(ssoView.login, /\/console\/api\/sso\/login$/);
+      // 发起登录：302 到提供方 authorize，带 state
+      const start = await fetch(`${handle.url}/console/api/sso/login?back=%23%2Fservices`, { redirect: "manual" });
+      assert.equal(start.status, 302);
+      const location = start.headers.get("location") ?? "";
+      assert.match(location, /^https:\/\/w3\.example\/authorize\?/);
+      const state = /state=([^&]+)/.exec(location)?.[1];
+      assert.ok(state !== undefined && state !== "", "带防 CSRF 的 state");
+      // 回调换票：校验 state → 下发会话 Cookie → 跳回
+      const done = await fetch(`${handle.url}/console/api/sso/callback?state=${state}&code=c1`, { redirect: "manual" });
+      assert.equal(done.status, 302);
+      assert.equal(done.headers.get("location"), "#/services");
+      assert.match(done.headers.get("set-cookie") ?? "", /dsp_session=ticket-c1/);
+      // state 只能用一次；没有 state 或错 state 一律 400
+      const reused = await fetch(`${handle.url}/console/api/sso/callback?state=${state}&code=c1`, { redirect: "manual" });
+      assert.equal(reused.status, 400);
+      // 页面登录被门禁：生产没给 devLogin 时一律 400
+      const pageLogin = await fetch(`${handle.url}/console/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: "alice" }) });
+      assert.equal(pageLogin.status, 400);
+      // 登出：302 到提供方登出地址并清会话 Cookie
+      const out = await fetch(`${handle.url}/console/api/sso/logout`, { method: "POST", redirect: "manual" });
+      assert.equal(out.status, 302);
+      assert.match(out.headers.get("location") ?? "", /^https:\/\/w3\.example\/logout\?/);
+      assert.match(out.headers.get("set-cookie") ?? "", /dsp_session=;.*Max-Age=0/);
     } finally {
       await handle.close();
     }

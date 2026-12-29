@@ -9,6 +9,7 @@ const PLATFORM = join(SRC, "platform");
 const PORTS = join(PLATFORM, "ports.ts");
 const SESSION = join(PLATFORM, "session.ts");
 const RETRIEVAL = join(PLATFORM, "retrieval.ts");
+const SSO = join(PLATFORM, "sso.ts");
 const PLATFORM_ENTRY = join(PLATFORM, "index.ts");
 const INTRANET = join(PLATFORM, "intranet");
 
@@ -121,6 +122,7 @@ test("对接层的边界：协议平台的实现只经端口契约与装配入�
       if (target === PORTS) continue;
       if (target === SESSION) continue;
       if (target === RETRIEVAL) continue;
+      if (target === SSO) continue;
       if (target === PLATFORM_ENTRY && (typeOnly || ASSEMBLY_ENTRIES.has(file))) continue;
       const why = target === PLATFORM_ENTRY
         ? "只有装配入口（start.ts、demo.ts、console/index.ts、index.ts）可以直接用 createPlatform；别处用 import type 或只引用 ports.ts"

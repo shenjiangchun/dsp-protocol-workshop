@@ -32,7 +32,7 @@ export { SSO_ENV, configWhitelist, defaultEnvFile, loadPlatformCli, parseEnvFile
 export type { DialogueMode, LlmStyle, PlatformCli, PlatformMode, PlatformOptions, ConfigNote } from "./config.ts";
 export { configProviderFactories, registerConfigProvider } from "./config-provider.ts";
 export type { ConfigProvider, ConfigProviderFactory } from "./config-provider.ts";
-export type { SsoLoginResult, SsoProvider, SessionCallbackInput } from "./intranet/sso.ts";
+export type { SsoLoginResult, SsoProvider, SessionCallbackInput } from "./sso.ts";
 export { createIntranetSsoProvider, ssoDevLoginEnabled } from "./intranet/sso.ts";
 export type { AgentCatalog, Platform, PlatformModel, PlatformPorts, StorageInfo } from "./types.ts";
 

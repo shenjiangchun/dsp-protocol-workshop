@@ -24,6 +24,7 @@ import type { LlmPort, Platform, PlatformOptions, StorageInfo } from "../../plat
 import { FILES_PREFIX } from "../../gateway/types.ts";
 import { CONSOLE_DATASOURCES, consoleEnv, consoleEnumValues, createConsoleToolPorts } from "./demodata.ts";
 import { consoleRetrievalPort, consoleSemanticsPort } from "./semantics.ts";
+import type { SsoProvider } from "../../platform/sso.ts";
 import { createConsoleGateway } from "./router.ts";
 import { createOfflineAgent } from "./agent/index.ts";
 import { createModelAgent } from "./agent/model/agent.ts";
@@ -42,6 +43,8 @@ export interface ConsoleOptions {
   history?: boolean;
   /** 对话智能体；不给就是离线规则版，接了模型网关时是模型版。 */
   agent?: ConsoleAgent;
+  /** 单点登录提供方（决策 D165）；不给用对接层的（内网桩/外部 overlay 注入）。 */
+  sso?: SsoProvider;
   /**
    * 接 MySQL（见 platform/mysql）：服务、版本、审计、调用记录与定时租约存进库，其余端口仍是内存里的假实现。
    * 库里已经有服务时不再种演示数据，重启之后上次做的服务还在。
@@ -187,6 +190,9 @@ export async function createConsoleState(options: ConsoleOptions = {}): Promise<
     trustedProxies: platform.trustedProxies,
     templates: new Map(),
     conversations: [],
+    // 单点登录（决策 D165）：提供方与回调 state 表；内网注入真实实现后页面框架直接可用
+    sso: options.sso ?? platform.sso,
+    ssoStates: new Map(),
     seedMods: new Map(),
     notes: new Map(),
     sandboxVerified: sandboxOk,

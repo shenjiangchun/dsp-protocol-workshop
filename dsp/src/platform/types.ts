@@ -8,6 +8,7 @@ import type { MonitorStore } from "../monitor/types.ts";
 import type { RegistryStore } from "../registry/types.ts";
 import type { ArtifactStore, Authenticator, CachePort, JobStore, LlmPort, MessagesClient, NotifyPort, RateLimiter, ScheduleLease, SchedulerPort, ToolPorts } from "./ports.ts";
 import type { SemanticRetrievalPort } from "./retrieval.ts";
+import type { SsoProvider } from "./sso.ts";
 import type { SessionPort } from "./session.ts";
 import type { OutboundAllowlist } from "./local/http-client.ts";
 import type { KernelLedger } from "./kernel-store.ts";
@@ -89,6 +90,8 @@ export interface Platform {
   readonly definitions?: DefinitionFingerprints;
   /** 语义检索（决策 D161）：按用户问题召回相关的表/列/指标/术语；不可用时回退全量目录。内网适配语义平台，本机是演示实现。 */
   readonly retrieval?: SemanticRetrievalPort;
+  /** 单点登录提供方（决策 D165）：DSP 核心页面框架驱动它；内网注入华为 W3 的真实实现，本机是不配好的桩。 */
+  readonly sso?: SsoProvider;
   /** 对话内核（Keel）命令账本的库：地址、表名后缀、连接与建表；没接库就没有（账本在内存里）。 */
   readonly kernelStore?: KernelLedger;
   /** 多节点的定时租约；单进程的内存租约由装配层自己建。 */

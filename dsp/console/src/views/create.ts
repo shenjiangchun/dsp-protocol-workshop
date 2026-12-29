@@ -209,8 +209,9 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     else if (result !== undefined) markSteps(1, 2);
   }
 
-  /** 等待中的气泡：状态行随阶段更新，思考过程默认折叠，模型正文与每轮的协议按进度填进去（决策 D155）。 */
-  function thinkingBubble(initial: string): { root: HTMLElement; setStatus: (text: string) => void; log: (line: string) => void; logText: (text: string) => void; logArtifact: (round: number, xml?: string) => void } {
+  /** 等待中的气泡：状态行随阶段更新，思考过程默认折叠，模型正文与每轮的协议按进度填进去（决策 D155）。
+   *  结果出来之后**不删掉**——finish 把转圈换成对勾，中间过程留在对话里随时展开回看（D155 修订）。 */
+  function thinkingBubble(initial: string): { root: HTMLElement; setStatus: (text: string) => void; log: (line: string) => void; logText: (text: string) => void; logArtifact: (round: number, xml?: string) => void; finish: (text: string) => void } {
     const status = h("span", null, initial);
     const spinnerBox = spinner("");
     spinnerBox.appendChild(status);
@@ -250,6 +251,14 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
           return;
         }
         logBox.appendChild(h("details", { class: "thinking-details" }, h("summary", null, `第 ${round} 轮协议`), h("pre", { class: "thinking-text" }, xml)));
+      },
+      finish(text) {
+        flushText();
+        textPre = undefined;
+        textBuf = "";
+        // 转圈换成对勾：气泡留在对话里，中间过程可随时展开回看
+        spinnerBox.replaceChildren(icon("check"), status);
+        status.textContent = text;
       },
     };
   }
@@ -308,10 +317,12 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
           thinking.logArtifact(round, xml);
         },
       });
-      thinking.root.remove();
+      // 结果出来后保留思考气泡：转圈换成对勾，中间过程留在对话里可展开回看
+      thinking.finish("已完成");
       apply(view);
     } catch (err) {
-      thinking.root.remove();
+      // 出错也保留过程：转圈换成对勾，错误卡片跟在后面
+      thinking.finish("出错");
       const described = describeError(err);
       pushMessage("agent", [errorCard({ code: described.code, message: described.title, hint: described.hint })]);
     } finally {

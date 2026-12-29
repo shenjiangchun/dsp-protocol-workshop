@@ -131,6 +131,8 @@ interface DryRun {
   xml: string;
   issues: Issue[];
   notes: string[];
+  /** 跑通时的产物（决策 D160：表格结果作为样例附在回复里，机密/秘密级不附）。 */
+  outputs?: Record<string, Product>;
 }
 
 const isEmpty = (value: unknown): boolean => value === null || value === undefined || value === "";
@@ -160,7 +162,7 @@ function suspectNotes(xml: string, outputs: Record<string, Product>): string[] {
 /** 用默认入参试运行：编译过了不等于跑得通，跑得通也不等于结果对。调试运行不写调用记录。 */
 async function dryRun(state: ConsoleState, xml: string): Promise<DryRun> {
   const result = await state.runtime.runDebug({ xml, inputs: {} });
-  if (result.status === "ok") return { xml, issues: NO_ISSUE, notes: suspectNotes(xml, result.outputs) };
+  if (result.status === "ok") return { xml, issues: NO_ISSUE, notes: suspectNotes(xml, result.outputs), outputs: result.outputs };
   if (result.status === "invalid") {
     return { xml, issues: result.issues.length > 0 ? result.issues : [{ code: "INPUT", message: "用默认入参调用时入参校验没通过", hint: "给每个入参写默认值，或者去掉 required" }], notes: NONE };
   }
@@ -171,6 +173,27 @@ async function dryRun(state: ConsoleState, xml: string): Promise<DryRun> {
     issues: [{ code: (error?.code ?? "TOOL") as Issue["code"], message: error?.message ?? "试运行失败", ...(error?.hint === undefined ? {} : { hint: error.hint }), ...(error?.stepId === undefined ? {} : { stepId: error.stepId }) }],
     notes: NONE,
   };
+}
+
+/**
+ * 试运行结果的样例（决策 D160）：表格给前 3 行；文件与文本只报产物类型。超过 600 字截断。
+ * 这是给调用方看的数据，不进提示词，也不会被模型回传（机密/秘密级的协议不附，只在调试面板看）。
+ */
+function sampleText(outputs: Record<string, Product>): string | undefined {
+  const lines: string[] = [];
+  for (const [name, product] of Object.entries(outputs)) {
+    if (product.type !== "table") {
+      lines.push(`- ${name}：${product.type === "file" ? "文件产物" : "文本/JSON 产物"}`);
+      continue;
+    }
+    const table = product.value as Table;
+    const head = table.columns.map((column) => column.name).join("、");
+    const rows = table.rows.slice(0, 3).map((row) => table.columns.map((column) => String(row[column.name] ?? "")).join("、"));
+    lines.push(`- ${name}：${table.rows.length} 行（列：${head}）`);
+    if (rows.length > 0) lines.push(...rows.map((row) => `    ${row}`));
+  }
+  const text = lines.join("\n");
+  return lines.length === 0 ? undefined : `试运行结果样例（默认入参，前 3 行）：\n${text}`.slice(0, 600);
 }
 
 /** 视图里与协议无关的那几样：回复、做了什么、没做什么、历史。 */
@@ -340,6 +363,13 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
       lines.push(`编译通过了，但用默认入参试运行时报错：${final.runErrors[0]?.message ?? ""}。可以让我按提示改，也可以直接改协议。`);
     }
     if (clean) lines.push("已用默认入参试运行通过。先在右侧调试，满意后点「完成」。");
+    // 试运行样例（决策 D160）：表格给前 3 行，直接回答「给我一个项目名」这类取数问题；机密/秘密级不附值
+    if (clean) {
+      const risk = (await state.compiler.compile(xml)).plan?.facts.risk;
+      const sample = risk === "secret" || risk === "confidential" ? undefined : lastRun?.xml === xml ? sampleText(lastRun.outputs ?? {}) : undefined;
+      if (sample !== undefined) lines.push(sample);
+      else if (risk === "secret" || risk === "confidential") lines.push("这个服务涉及秘密/机密列，试运行结果不进对话；调试面板里可以看。");
+    }
     // 协议与改动前一样：用户要的已经是现状。模型的说明不一定如实（走查里见过“加了”一个原本就有的入参），这里把事实说清楚
     if (unchanged) lines.push("说明：这一轮协议没有变化，你要的已经是现状，不用再改。");
     // 提醒过还是用了已有服务的 id：按给它出新一版处理，但要说明白，别让用户以为是新建了一个服务

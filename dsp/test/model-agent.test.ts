@@ -236,6 +236,41 @@ describe("模型版智能体：一轮对话", () => {
     assert.ok(events.findIndex((event) => event.startsWith("stage:thinking")) < events.findIndex((event) => event.startsWith("stage:compiling")), "顺序：先思考再编译");
   });
 
+  it("回复附试运行样例：内部公开的服务把真实的前 3 行带给用户（决策 D160）", async () => {
+    const state = await createConsoleState({ history: false, now: FIXED_NOW });
+    const xml = QUERY_REGION_SUMMARY.replace('id="sales.region.summary"', 'id="sales.region.performance2"');
+    const agent = agentWith([reply("我来做。", xml)]);
+    const view = await agent.converse(state, "各大区近 12 个月的销售汇总和目标达成率", { mods: {} });
+    assert.ok(view.xml !== undefined);
+    assert.match(view.reply, /试运行结果样例/);
+    assert.match(view.reply, /- items：\d+ 行（列：region_code、amount、last_year_amount、yoy）/);
+    assert.match(view.reply, /(east|north|south|west)、\d+、\d+、/);
+  });
+
+  it("机密级的服务不把值附进回复：只指路到调试面板", async () => {
+    const state = await createConsoleState({ history: false, now: FIXED_NOW });
+    const confidential = `<protocol xmlns="urn:dsp:protocol:2" id="contact.phone.lookup">
+  <meta name="客户联系电话" risk="confidential"/>
+  <inputs><param name="keyword" type="string" label="客户名称关键字" default=""/></inputs>
+  <flow>
+    <step id="contacts" tool="sql" datasource="dw_sales" maxRows="10">
+      <query>
+        <from table="dwd_customer_contact"/>
+        <dim name="customer_name"/>
+        <dim name="contact_phone"/>
+        <order by="customer_name"/>
+      </query>
+    </step>
+  </flow>
+  <outputs><output name="items" from="contacts"/></outputs>
+</protocol>`;
+    const agent = agentWith([reply("做了。", confidential)]);
+    const view = await agent.converse(state, "查客户联系电话", { mods: {} });
+    assert.ok(view.xml !== undefined, "机密协议不暴露也能编译（控制台内用）");
+    assert.doesNotMatch(view.reply, /试运行结果样例/, "机密值不进对话");
+    assert.match(view.reply, /不进对话/);
+  });
+
   it("说“去掉 MCP”是在说不要它：不算要了，不能反过来提醒模型把它加上；真要了的才算", () => {
     const base = QUERY_CUSTOMER_RANK.replace('id="customer.sales.rank"', 'id="customer.top.sales"');
     const withMcp = loadXml(base).doc;

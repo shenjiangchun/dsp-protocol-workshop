@@ -234,8 +234,8 @@ export async function launch(options = {}) {
     },
     /** the conversation log, scrolled text included */
     log() { return evaluate(`[...document.querySelectorAll("[role=log]")].map((e) => e.innerText).join("\\n")`); },
-    /** 等智能体的回复不再变长；返回当时的对话记录 */
-    async waitReply(limit = 150) {
+    /** 等智能体的回复不再变长；返回当时的对话记录。上限放宽到 240 秒：网关慢时（实测 150 秒+）不能提前判空。 */
+    async waitReply(limit = 240) {
       await sleep(1500);
       let last = "", stable = 0;
       for (let i = 0; i < limit; i += 1) {

@@ -9,6 +9,7 @@ import type { Template } from "./agent/templates.ts";
 import type { CronScheduler } from "../cron-scheduler.ts";
 import type { AgentCatalog, Platform, SemanticRetrievalPort, SessionPort, SsoProvider } from "../../platform/index.ts";
 import type { ProgressEvent } from "./agent/model/generate.ts";
+import type { Principal } from "../../core/types.ts";
 import type { Dialogue } from "./dialogue.ts";
 import type { KeelPort } from "./dialogue-keel.ts";
 import type { AgentInfo, ConversationTurn, ConverseView, ConsoleUser, Draft, Mods } from "./types.ts";
@@ -19,8 +20,8 @@ import type { AgentInfo, ConversationTurn, ConverseView, ConsoleUser, Draft, Mod
  */
 export interface ConsoleAgent {
   readonly info: AgentInfo;
-  /** 对话。onProgress 给生成过程的进度（模型正文增量、阶段、每轮的协议），页面流式展示用（决策 D155）。 */
-  converse(state: ConsoleState, message: string, draft: Draft, onProgress?: (event: ProgressEvent) => void): Promise<ConverseView>;
+  /** 对话。onProgress 给生成过程的进度（模型正文增量、推理、阶段、每轮的协议），页面流式展示用（决策 D155/D166）；principal 是试运行身份（决策 D167）。 */
+  converse(state: ConsoleState, message: string, draft: Draft, onProgress?: (event: ProgressEvent) => void, principal?: Principal): Promise<ConverseView>;
 }
 
 export interface ConsoleState {

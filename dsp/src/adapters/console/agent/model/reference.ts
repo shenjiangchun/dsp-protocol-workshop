@@ -97,6 +97,7 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
 - to 是文件格式，只能用“能用的工具”里列出的（如 csv、txt、md、html、xlsx、pdf、docx、pptx、parquet、svg、png）。表格用 from 指向产出它的步骤。
 - md、txt、html 要写 <template>，语法与 sql 步骤的模板相同：{{ 表达式 }} 输出并转义，{{#each 步骤名}} … {{/each}} 逐行循环，循环里直接写列名。
   产物写 <out name="report" type="text" media="text/markdown"/>（md）或 type="file"（html）。
+  写 Markdown 简报/报告时，正文第一行必须是 Markdown 一级标题（井号加空格开头，写清内容与时间范围），再按行列出内容。
 - xlsx 用 <sheets> 声明工作表，from 指向产出表格的步骤，columns 是 "列名:表头" 的列表，formats 是 "列名:数字格式" 的列表（#,##0、0.0% 这类）：
 
     <sheets><sheet name="汇总" from="summary" columns="region_code:大区,amount:销售额,yoy:同比" formats="amount:#,##0,yoy:0.0%"/></sheets>

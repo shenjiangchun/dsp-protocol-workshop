@@ -76,7 +76,7 @@ export const api = {
   converseStream: async (
     message: string,
     draft: Draft,
-    handlers: { onStage?: (stage: string, round: number) => void; onText?: (text: string) => void; onArtifact?: (round: number, xml?: string) => void },
+    handlers: { onStage?: (stage: string, round: number) => void; onText?: (text: string) => void; onThinking?: (text: string) => void; onArtifact?: (round: number, xml?: string) => void },
   ): Promise<ConverseView> => {
     const response = await fetch("/console/api/agent/converse", {
       method: "POST",
@@ -120,6 +120,8 @@ export const api = {
           handlers.onStage(stage.stage, stage.round);
         } else if (event === "text" && handlers.onText !== undefined) {
           handlers.onText(String((payload as { text: string }).text));
+        } else if (event === "thinking" && handlers.onThinking !== undefined) {
+          handlers.onThinking(String((payload as { text: string }).text));
         } else if (event === "artifact" && handlers.onArtifact !== undefined) {
           const artifact = payload as { round: number; xml?: string };
           handlers.onArtifact(artifact.round, artifact.xml);

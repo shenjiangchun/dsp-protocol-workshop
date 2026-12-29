@@ -272,7 +272,7 @@ async function agentConverse(ctx: Ctx): Promise<unknown> {
     message,
     requestId: str(ctx.body.requestId),
     signal: ctx.req.signal,
-    run: () => ctx.state.agent.converse(ctx.state, message, draft),
+    run: () => ctx.state.agent.converse(ctx.state, message, draft, undefined, principalOf(ctx.req, ctx.user, ctx.state.cookieName)),
   });
   const { value, ...dialogue } = outcome;
   recordTurn(ctx.state, message, value);
@@ -324,7 +324,7 @@ function streamConverse(ctx: Ctx, message: string, draft: Draft): StreamResponse
             message,
             requestId: str(ctx.body.requestId),
             signal: ctx.req.signal,
-            run: () => ctx.state.agent.converse(ctx.state, message, draft, (progress) => send(progress.kind, progress)),
+            run: () => ctx.state.agent.converse(ctx.state, message, draft, (progress) => send(progress.kind, progress), principalOf(ctx.req, ctx.user, ctx.state.cookieName)),
           });
           const { value, ...dialogue } = outcome;
           recordTurn(ctx.state, message, value);

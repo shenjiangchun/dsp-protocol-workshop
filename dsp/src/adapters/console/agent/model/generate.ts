@@ -17,13 +17,14 @@ export interface Turn {
   content: string;
 }
 
-/** 调一次模型。由调用方绑定系统提示词、token 上限与超时；测试里换成假的。onText 在收到正文增量时回调（流式可见）。 */
-export type Completer = (messages: Turn[], onText?: (delta: string) => void) => Promise<CompleteResult>;
+/** 调一次模型。由调用方绑定系统提示词、token 上限与超时；测试里换成假的。onText/onThinking 在收到增量时回调（流式可见，决策 D155/D166）。 */
+export type Completer = (messages: Turn[], onText?: (delta: string) => void, onThinking?: (delta: string) => void) => Promise<CompleteResult>;
 
-/** 生成过程的进度：页面流式可见（决策 D155）。 */
+/** 生成过程的进度：页面流式可见（决策 D155/D166）。 */
 export type ProgressEvent =
   | { kind: "stage"; stage: "thinking" | "compiling" | "testing" | "inspecting"; round: number }
   | { kind: "text"; text: string }
+  | { kind: "thinking"; text: string }
   | { kind: "artifact"; round: number; xml?: string };
 
 export interface RoundRecord {
@@ -150,7 +151,11 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   let reasked = false;
   for (let round = 1; ; round++) {
     progress?.({ kind: "stage", stage: "thinking", round });
-    const result = await options.complete(messages, (delta) => progress?.({ kind: "text", text: delta }));
+    const result = await options.complete(
+      messages,
+      (delta) => progress?.({ kind: "text", text: delta }),
+      (delta) => progress?.({ kind: "thinking", text: delta }),
+    );
     const parsed = parseReply(result.text);
     if (parsed.xml === undefined) {
       const current = record(round, result, parsed, { errors: NONE, warnings: NONE });

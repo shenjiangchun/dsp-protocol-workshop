@@ -29,6 +29,8 @@ export const describeError = (error: unknown, redact: Redact): string => {
 /** 把一路事件收成一段结果。线路解析器只往这里写，取值一律先验类型。 */
 export class Collector {
   text = "";
+  /** 推理过程（决策 D166）：与正文分开收集，不进 text、不参与下游的协议解析。 */
+  thinking = "";
   stopReason = "";
   model?: string;
   tokensIn = 0;
@@ -36,12 +38,14 @@ export class Collector {
   /** 收到了收尾事件（message_stop、[DONE]、response.completed 等）。 */
   stopped = false;
   private readonly onText: ((delta: string) => void) | undefined;
+  private readonly onThinking: ((delta: string) => void) | undefined;
   /** 抹掉密钥：线路报错时用它。 */
   readonly redact: Redact;
 
-  constructor(onText?: (delta: string) => void, redact: Redact = (text) => text) {
+  constructor(onText?: (delta: string) => void, redact: Redact = (text) => text, onThinking?: (delta: string) => void) {
     this.onText = onText;
     this.redact = redact;
+    this.onThinking = onThinking;
   }
 
   /** 网关在流里报错：HTTP 已经是 200，没有状态码，只能按消息归类。 */
@@ -66,10 +70,16 @@ export class Collector {
     this.onText?.(delta);
   }
 
+  addThinking(delta: string): void {
+    this.thinking += delta;
+    this.onThinking?.(delta);
+  }
+
   /** 收成返回值；正文是空的就抛错。 */
   result(elapsedMs: number): CompleteResult {
     const result: CompleteResult = { text: this.text, stopReason: this.stopReason, tokensIn: this.tokensIn, tokensOut: this.tokensOut, elapsedMs };
     if (this.model !== undefined) result.model = this.model;
+    if (this.thinking !== "") result.thinking = this.thinking;
     if (this.text.trim() === "") {
       const budget = this.stopReason === "max_tokens" ? "；输出在上限处被截断，多半是思考把预算用完了" : "";
       const cut = this.stopped ? "" : "；应答没有收尾，多半是连接提前断了";

@@ -16,6 +16,7 @@ const event = (collector: Collector, value: unknown): void => {
       break;
     case "content_block_delta":
       if (field(delta, "type") === "text_delta" && typeof field(delta, "text") === "string") collector.addText(field(delta, "text") as string);
+      else if (field(delta, "type") === "thinking_delta" && typeof field(delta, "thinking") === "string") collector.addThinking(field(delta, "thinking") as string);
       break;
     case "message_delta":
       if (typeof field(delta, "stop_reason") === "string") collector.stopReason = field(delta, "stop_reason") as string;
@@ -43,6 +44,7 @@ const whole = (collector: Collector, value: unknown): void => {
   if (Array.isArray(blocks)) {
     for (const block of blocks) {
       if (isRecord(block) && block.type === "text" && typeof block.text === "string") collector.addText(block.text);
+      else if (isRecord(block) && block.type === "thinking" && typeof block.thinking === "string") collector.addThinking(block.thinking);
     }
   }
   collector.stopped = true;

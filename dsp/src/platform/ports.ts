@@ -361,8 +361,10 @@ export interface CompleteRequest {
   signal?: AbortSignal;
   /** 每收到一段正文就回调；不给就只在结束时返回整段。 */
   onText?: (delta: string) => void;
+  /** 返回推理过程（D166，默认关：推理 token 计入输出上限）；onThinking 收增量，不给就只在结束时带在结果里。 */
+  thinking?: boolean;
+  onThinking?: (delta: string) => void;
 }
-
 export interface CompleteResult {
   text: string;
   /**
@@ -370,13 +372,14 @@ export interface CompleteResult {
    * 其余线路里对不上的停止原因原样带回来。
    */
   stopReason: string;
-  /** 网关回报的模型名，可能与配置里的别名不同；切过备用模型时就是备用模型报的名字。 */
+  /** 网关回报的模型名（切过备用模型时就是备用模型报的名字）。 */
   model?: string;
   tokensIn: number;
   tokensOut: number;
   elapsedMs: number;
+  /** 推理过程（D166）：thinking 打开时；不进正文、不参与协议解析。 */
+  thinking?: string;
 }
-
 /**
  * 模型网关失败的形状。实现方抛出的错误 name 是 ModelGatewayError、带 kind 与 status；
  * 调用方按这个形状认，不 import 实现方的类（协议平台实现只引用本文件）。
@@ -416,10 +419,7 @@ export function presentedToken(input: { headers: Record<string, string>; cookies
   return match === null ? undefined : match[1];
 }
 
-// ───────────── 语义检索（决策 D161）── 契约在 platform/retrieval.ts ─────────────
-
-// ───────────── 控制台会话（宿主契约）── SessionPort 在 platform/session.ts ─────────────
-
+// ───────────── 语义检索（D161）在 platform/retrieval.ts；控制台会话（宿主契约）SessionPort 在 platform/session.ts ─────────────
 export interface RateDecision {
   allowed: boolean;
   remaining: number;

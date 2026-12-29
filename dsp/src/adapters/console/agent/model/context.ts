@@ -64,16 +64,20 @@ export function catalogText(now: Date, env?: CheckEnv, datasourceIds?: readonly 
     }
   }
   lines.push("", "### 维度（enum 入参的 source）", `- d.region.code：大区编码，取值 ${REGION_CODES.join("、")}`);
-  // 放行了出站地址时，把本机那个“外部系统接口”说清楚；内网的接口目录由对接层给的 catalog 写
-  const demoApi = env?.tools.has("http") === true ? (env.outboundPrefixes ?? []).find((prefix) => prefix.endsWith("/demo-api/")) : undefined;
-  if (demoApi !== undefined) {
-    lines.push(
-      "", "### 外部接口（http 步骤只能访问放行的地址前缀）",
-      `- GET ${demoApi}exchange-rate?date=YYYY-MM-DD&base=USD：某一天美元（或 base 指定的币种）对各币种的汇率，返回 {"date":"YYYY-MM-DD","base":"USD","rates":{"USD":1,"CNY":7.1,"EUR":0.92,"JPY":148.5,"HKD":7.8}}；date 必须给，格式不对回 400`,
-      `- GET ${demoApi}holidays?month=YYYY-MM：某个月的节假日，返回 {"month":"YYYY-MM","days":["YYYY-MM-DD", …]}`,
-    );
-  }
+  const external = externalText(env);
+  if (external !== "") lines.push("", external);
   return lines.join("\n");
+}
+
+/** 外部接口一节（决策 D164 修订）：检索命中替代全量目录时这一节必须保留——http 步骤的地址与参数只在这里写。 */
+export function externalText(env?: CheckEnv): string {
+  const demoApi = env?.tools.has("http") === true ? (env.outboundPrefixes ?? []).find((prefix) => prefix.endsWith("/demo-api/")) : undefined;
+  if (demoApi === undefined) return "";
+  return [
+    "### 外部接口（http 步骤只能访问放行的地址前缀）",
+    `- GET ${demoApi}exchange-rate?date=YYYY-MM-DD&base=USD：某一天美元（或 base 指定的币种）对各币种的汇率，返回 {"date":"YYYY-MM-DD","base":"USD","rates":{"USD":1,"CNY":7.1,"EUR":0.92,"JPY":148.5,"HKD":7.8}}；date 必须给，格式不对回 400`,
+    `- GET ${demoApi}holidays?month=YYYY-MM：某个月的节假日，返回 {"month":"YYYY-MM","days":["YYYY-MM-DD", …]}`,
+  ].join("\n");
 }
 
 /**

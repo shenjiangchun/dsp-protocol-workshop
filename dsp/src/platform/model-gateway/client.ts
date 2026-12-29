@@ -79,7 +79,7 @@ export function createMessagesClient(options: MessagesClientOptions): MessagesCl
     // 每次尝试各计一次时限：否则主模型超时之后备用模型一刻也等不到
     const timeout = AbortSignal.timeout(timeoutMs);
     const signal = req.signal === undefined ? timeout : AbortSignal.any([timeout, req.signal]);
-    const collector = new Collector(req.onText, redact);
+    const collector = new Collector(req.onText, redact, req.onThinking);
     let label = "连接模型网关失败";
     try {
       const body = wire.body({
@@ -88,7 +88,7 @@ export function createMessagesClient(options: MessagesClientOptions): MessagesCl
         system: req.system,
         maxTokens: req.maxTokens ?? options.maxTokens ?? 4096,
         temperature: req.temperature ?? 0.2,
-        thinking: options.thinking === true,
+        thinking: options.thinking === true || req.thinking === true,
       });
       const response = await doFetch(endpoint, { method: "POST", headers: wire.headers(options.apiKey, version), body: JSON.stringify(body), signal });
       if (!response.ok) throw await httpError(response);

@@ -225,7 +225,12 @@ describe("模型版智能体：一轮对话", () => {
     const agent = createModelAgent({ client, model: "fake", style: "query" });
     const events: string[] = [];
     const view = await agent.converse(state, "各大区近 12 个月的销售汇总", { mods: {} }, (event) => {
-      events.push(event.kind === "stage" ? `stage:${event.stage}:${event.round}` : event.kind === "text" ? `text:${event.text}` : `artifact:${event.round}:${event.xml === undefined ? "none" : "xml"}`);
+      events.push(
+        event.kind === "stage" ? `stage:${event.stage}:${event.round}`
+          : event.kind === "text" ? `text:${event.text}`
+          : event.kind === "thinking" ? `thinking:${event.text}`
+          : `artifact:${event.round}:${event.xml === undefined ? "none" : "xml"}`,
+      );
     });
     assert.ok(view.xml !== undefined);
     assert.ok(events.some((event) => event.startsWith("stage:thinking:")), `有思考阶段：${events.join(" | ")}`);
@@ -235,6 +240,25 @@ describe("模型版智能体：一轮对话", () => {
     assert.ok(events.some((event) => event.startsWith("stage:testing:")), "试运行阶段报出来");
     assert.ok(events.some((event) => event.startsWith("stage:inspecting:")), "核对阶段报出来");
     assert.ok(events.findIndex((event) => event.startsWith("stage:thinking")) < events.findIndex((event) => event.startsWith("stage:compiling")), "顺序：先思考再编译");
+  });
+
+  it("试运行用登录用户的身份做权限判定（D167）", async () => {
+    const state = await createConsoleState({ history: false, now: FIXED_NOW });
+    const principals: unknown[] = [];
+    const original = state.runtime.runDebug.bind(state.runtime);
+    state.runtime.runDebug = async (input) => {
+      principals.push(input.principal);
+      return original(input);
+    };
+    const agent = agentWith([reply("我来做。", QUERY_REGION_SUMMARY.replace('id="sales.region.summary"', 'id="sales.region.scope3"'))]);
+    const principal = { kind: "caller" as const, caller: { id: "s00807290", roles: [], isAdmin: true, credentials: {} } };
+    const view = await agent.converse(state, "各大区近 12 个月的销售汇总和目标达成率", { mods: {} }, undefined, principal);
+    assert.ok(view.xml !== undefined);
+    assert.ok(principals.length > 0, "试运行发生过");
+    for (const got of principals) {
+      assert.equal((got as { kind: string }).kind, "caller", "不是 owner debug");
+      assert.equal((got as { caller: { id: string } }).caller.id, "s00807290");
+    }
   });
 
   it("回复附试运行样例：内部公开的服务把真实的前 3 行带给用户（决策 D160）", async () => {

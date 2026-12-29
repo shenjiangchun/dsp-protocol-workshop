@@ -334,7 +334,9 @@ describe("线路 anthropic 的细节", () => {
         { type: "content_block_delta", index: 0, delta: { type: "text_delta", text: "答案" } },
         { type: "message_stop" },
       ]);
-    assert.equal((await client().complete(ASK)).text, "答案");
+    const result = await client().complete(ASK);
+    assert.equal(result.text, "答案", "正文不含推理");
+    assert.equal(result.thinking, "让我想想", "推理单独收进结果（D166）");
   });
 });
 

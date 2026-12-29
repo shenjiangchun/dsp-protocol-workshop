@@ -8,13 +8,15 @@ import { button, h, icon, spinner } from "../ui.ts";
 
 /** 等待中的气泡：状态行随阶段更新，思考过程默认折叠，模型正文与每轮的协议按进度填进去（决策 D155）。
  *  结果出来之后**不删掉**——finish 把转圈换成对勾，中间过程留在对话里随时展开回看。 */
-export function thinkingBubble(initial: string): { root: HTMLElement; setStatus: (text: string) => void; log: (line: string) => void; logText: (text: string) => void; logArtifact: (round: number, xml?: string) => void; finish: (text: string) => void } {
+export function thinkingBubble(initial: string): { root: HTMLElement; setStatus: (text: string) => void; log: (line: string) => void; logText: (text: string) => void; logThinking: (text: string) => void; logArtifact: (round: number, xml?: string) => void; finish: (text: string) => void } {
   const status = h("span", null, initial);
   const spinnerBox = spinner("");
   spinnerBox.appendChild(status);
   const logBox = h("div", { class: "thinking-log" });
   let textPre: HTMLElement | undefined;
   let textBuf = "";
+  let thinkingPre: HTMLElement | undefined;
+  let thinkingBuf = "";
   const flushText = (): void => {
     if (textBuf.trim() === "") return;
     if (textPre === undefined) {
@@ -23,6 +25,15 @@ export function thinkingBubble(initial: string): { root: HTMLElement; setStatus:
       logBox.appendChild(textPre);
     }
     textPre.textContent = textBuf;
+  };
+  const flushThinking = (): void => {
+    if (thinkingBuf.trim() === "") return;
+    if (thinkingPre === undefined) {
+      logBox.appendChild(h("div", { class: "thinking-line muted" }, "推理过程："));
+      thinkingPre = h("pre", { class: "thinking-text" });
+      logBox.appendChild(thinkingPre);
+    }
+    thinkingPre.textContent = thinkingBuf;
   };
   return {
     root: h("div", { class: "msg msg-agent" },
@@ -39,10 +50,17 @@ export function thinkingBubble(initial: string): { root: HTMLElement; setStatus:
       textBuf += text;
       flushText();
     },
+    logThinking(text) {
+      thinkingBuf += text;
+      flushThinking();
+    },
     logArtifact(round, xml) {
       flushText();
+      flushThinking();
       textPre = undefined;
       textBuf = "";
+      thinkingPre = undefined;
+      thinkingBuf = "";
       if (xml === undefined) {
         logBox.appendChild(h("div", { class: "thinking-line" }, `第 ${round} 轮：模型没有给出协议`));
         return;
@@ -51,9 +69,12 @@ export function thinkingBubble(initial: string): { root: HTMLElement; setStatus:
     },
     finish(text) {
       flushText();
+      flushThinking();
       textPre = undefined;
       textBuf = "";
-      // 转圈换成对勾：气泡留在对话里，中间过程可随时展开回看
+      thinkingPre = undefined;
+      thinkingBuf = "";
+      // 转圈换成对勾：气泡留在对话里，中间过程与推理可随时展开回看
       spinnerBox.replaceChildren(icon("check"), status);
       status.textContent = text;
     },

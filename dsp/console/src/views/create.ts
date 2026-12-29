@@ -299,6 +299,9 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
         onText(part) {
           thinking.logText(part);
         },
+        onThinking(part) {
+          thinking.logThinking(part);
+        },
         onArtifact(round, xml) {
           thinking.logArtifact(round, xml);
         },

@@ -13,6 +13,7 @@ import type { CompleteResult, MessagesClient, ModelGatewayFailure } from "../../
 import { allSteps } from "../../../../protocol/graph.ts";
 import { ruleOf } from "../../../../protocol/model.ts";
 import type { Compiler, CompileResult } from "../../../../runtime-contract.ts";
+import type { Principal } from "../../../../core/types.ts";
 import { latestOf } from "../../services.ts";
 import type { ConsoleAgent, ConsoleState } from "../../state.ts";
 import type { AgentInfo, ConverseView, Draft, HistoryEntry } from "../../types.ts";
@@ -21,7 +22,7 @@ import { loadXml, previewOf } from "../../views.ts";
 import { diffXml } from "../diff.ts";
 import { carryTests, staleTests } from "../index.ts";
 import type { StaleTest } from "../index.ts";
-import { catalogText, MAX_HISTORY, retrievalText, servicesText, toolText, turnText } from "./context.ts";
+import { catalogText, externalText, MAX_HISTORY, retrievalText, servicesText, toolText, turnText } from "./context.ts";
 import { describe, suggestFor } from "./describe.ts";
 import { ASKED, apiNotWanted, missingDelivery, missingExposure, unwantedExposure } from "./expose.ts";
 import { generate } from "./generate.ts";
@@ -65,6 +66,8 @@ export interface GenerationSummary {
 }
 
 const DEFAULT_MAX_TOKENS = 8000;
+/** 推理打开时的输出预算（D166）：推理 token 计入输出上限，预算要给推理留出空间，否则正文被截断成空。 */
+const THINKING_MAX_TOKENS = 12000;
 /** 空数组常量：避免每次调用都新建。 */
 const NO_HISTORY: HistoryEntry[] = [];
 const NONE: string[] = [];
@@ -176,8 +179,9 @@ function suspectNotes(xml: string, outputs: Record<string, Product>): string[] {
 }
 
 /** 用默认入参试运行：编译过了不等于跑得通，跑得通也不等于结果对。调试运行不写调用记录。 */
-async function dryRun(state: ConsoleState, xml: string): Promise<DryRun> {
-  const result = await state.runtime.runDebug({ xml, inputs: {} });
+async function dryRun(state: ConsoleState, xml: string, principal?: Principal): Promise<DryRun> {
+  // 试运行身份（决策 D167）：页面创建流程用登录用户的身份试运行，权限判定与页面「调试」一致；没给按 owner debug 兜底（本机演示）
+  const result = await state.runtime.runDebug({ xml, inputs: {}, ...(principal === undefined ? {} : { principal }) });
   if (result.status === "ok") return { xml, issues: NO_ISSUE, notes: suspectNotes(xml, result.outputs), outputs: result.outputs };
   if (result.status === "invalid") {
     return { xml, issues: result.issues.length > 0 ? result.issues : [{ code: "INPUT", message: "用默认入参调用时入参校验没通过", hint: "给每个入参写默认值，或者去掉 required" }], notes: NONE };
@@ -230,9 +234,19 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     label: `模型版 · ${options.model}`,
     description: `接了模型网关（${options.model}）。模型按环境里的数据源、表与列写协议，编译器把关；写错了把问题喂回去让它改。`,
   };
-  const complete: Completer = async (messages, onText) => {
+  const complete: Completer = async (messages, onText, onThinking) => {
     try {
-      return await options.client.complete({ system, messages, maxTokens: options.maxTokens ?? DEFAULT_MAX_TOKENS, temperature: 0.2, ...(onText === undefined ? {} : { onText }) });
+      return await options.client.complete({
+        system,
+        messages,
+        // 推理打开时上调输出预算：推理 token 计入上限，否则长推理会把正文截断成空（D166）
+        maxTokens: options.maxTokens ?? THINKING_MAX_TOKENS,
+        temperature: 0.2,
+        // 推理过程也打开（决策 D166）：流式可见、结果带 thinking，与正文分开不参与解析
+        thinking: true,
+        ...(onText === undefined ? {} : { onText }),
+        ...(onThinking === undefined ? {} : { onThinking }),
+      });
     } catch (err: unknown) {
       if (isGatewayFailure(err)) throw modelError(err);
       throw err;
@@ -258,7 +272,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     };
   };
 
-  async function converse(state: ConsoleState, message: string, draft: Draft, onProgress?: (event: ProgressEvent) => void): Promise<ConverseView> {
+  async function converse(state: ConsoleState, message: string, draft: Draft, onProgress?: (event: ProgressEvent) => void, principal?: Principal): Promise<ConverseView> {
     const text = message.trim();
     const services = await state.runtime.registry.listServices();
     // 这一轮给谁改：页面点名的服务 > 当前草稿所属的服务 > 这句话里点名的服务
@@ -307,7 +321,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
       : `\n\n用户对上一轮澄清问题的回答：\n${Object.entries(draft.answers).map(([id, value]) => `- ${id}：${Array.isArray(value) ? value.join("、") : value}`).join("\n")}`;
     const request = turnText({
       // 环境信息：检索命中了用召回资产（替代全量清单）；没命中或不可用回退全量目录（决策 D161/D164/S10）
-      environment: [retrievalSection !== "" ? retrievalSection : (state.catalog === undefined ? catalogText(state.now(), state.env, range) : await state.catalog(state.now(), range)), toolText(state.env), await servicesText(state)].join("\n"),
+      environment: [retrievalSection !== "" ? `${retrievalSection}\n\n${externalText(state.env)}` : (state.catalog === undefined ? catalogText(state.now(), state.env, range) : await state.catalog(state.now(), range)), toolText(state.env), await servicesText(state)].join("\n"),
       ...(current === undefined ? {} : { current: { xml: current, note } }),
       history,
       message: text + answersText + (forced ? "\n\n（此前已经澄清过 3 轮，这一轮必须直接给出完整协议；还没确认的地方写进 notDone。）" : ""),
@@ -338,7 +352,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     // 试运行那一次顺便看结果：整列为空、零行这类可疑之处提醒模型一次（generate 里只提醒一次）
     let lastRun: DryRun | undefined;
     const run = async (xml: string): Promise<Issue[]> => {
-      lastRun = await dryRun(state, xml);
+      lastRun = await dryRun(state, xml, principal);
       return lastRun.issues;
     };
     // 新建服务时还有一条：这句话和之前的对话都没提到大模型、定时，协议里就不该多出 MCP、定时任务（修改已有服务时沿用原服务的暴露，不看）
@@ -356,7 +370,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
       return hit === undefined ? [] : [`${hit.message}。${hit.hint ?? ""}`];
     };
     const inspect = async (xml: string): Promise<string[]> => [
-      ...(lastRun?.xml === xml ? lastRun : await dryRun(state, xml)).notes,
+      ...(lastRun?.xml === xml ? lastRun : await dryRun(state, xml, principal)).notes,
       // 需求没要的暴露方式不要多（新建时看）；需求要了的不能漏（“每分钟统计一次”要写成 <schedule>）
       ...(target === undefined ? unwantedExposure(said, loadXml(xml).doc) : []).map((item) => `需求里没有提到${item.asked}，协议的 <expose> 里却多了 <${item.kind}>：没要求就不要加`),
       ...missingExposure(said, loadXml(xml).doc).map((kind) => `需求里要了${ASKED[kind].asked}，协议的 <expose> 里却没有 <${kind}>：按需求加上`),
@@ -434,7 +448,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     }
     // 提醒过之后结果还是那样：照收，但把可疑之处说给用户听
     if (clean && generation.reminded) {
-      const left = (await dryRun(state, xml)).notes;
+      const left = (await dryRun(state, xml, principal)).notes;
       if (left.length > 0) lines.push(`提醒：试运行的结果里${left.join("；")}。不符合预期的话，告诉我要怎么改。`);
     }
     // 沿用的旧用例里引用了被删掉的步骤或入参的：照旧带着（调试与激活会被它们拦下），但要说清楚是哪几条

@@ -28,7 +28,12 @@ import type { Platform, PlatformPorts, StorageInfo } from "./types.ts";
 import type { ToolPorts } from "./ports.ts";
 
 export { PLATFORM_ENV, platformOptionsFromEnv } from "./config.ts";
-export type { DialogueMode, LlmStyle, PlatformCli, PlatformMode, PlatformOptions } from "./config.ts";
+export { SSO_ENV, configWhitelist, defaultEnvFile, loadPlatformCli, parseEnvFile } from "./config.ts";
+export type { DialogueMode, LlmStyle, PlatformCli, PlatformMode, PlatformOptions, ConfigNote } from "./config.ts";
+export { configProviderFactories, registerConfigProvider } from "./config-provider.ts";
+export type { ConfigProvider, ConfigProviderFactory } from "./config-provider.ts";
+export type { SsoLoginResult, SsoProvider, SessionCallbackInput } from "./intranet/sso.ts";
+export { createIntranetSsoProvider, ssoDevLoginEnabled } from "./intranet/sso.ts";
 export type { AgentCatalog, Platform, PlatformModel, PlatformPorts, StorageInfo } from "./types.ts";
 
 // 端口契约与两处“怎么出示令牌”的约定

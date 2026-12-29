@@ -18,13 +18,22 @@
  *   模型网关：DSP_LLM_CONFIG=<yml 路径>，或 DSP_LLM_BASE_URL / DSP_LLM_API_KEY / DSP_LLM_MODEL 三项；
  *            可选 DSP_LLM_PROTOCOL、DSP_LLM_FALLBACK_MODEL。读取规则在 model-gateway/config.ts
  *
+ *   统一配置读取（决策 D157）：启动时按优先级拼一份环境——进程环境变量 > 平台配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 代码默认值。
+ *     DSP_ENV_FILE=<路径>         指定要读的 .env 文件（相对路径按启动目录解析）；默认读仓库根的 .env（dsp/ 的上一级）
+ *     DSP_ENV_FILE_REQUIRED=1     文件不存在时直接启动失败；默认不存在就跳过
+ *     DSP_CONFIG_PROVIDER=<名>    配置中心扩展实现的标识（registerConfigProvider 登记的名字）；不配就不启用。
+ *                                 配置中心不可用或没登记时按优先级回退，启动日志说明「已回退」，不打印任何值。
+ *   只读白名单键：PLATFORM_ENV + 模型网关 MODEL_ENV + SSO_ENV + 上面三个文件开关；外层 .env 里其它项目的键一概不读。
+ *
  * 密钥与数据库口令只读进内存：不落盘、不打印、不进基线文件。
  */
+import { readFileSync } from "node:fs";
 import type { ModelConfigInput } from "./model-gateway/config.ts";
 import { MODEL_ENV } from "./model-gateway/config.ts";
 import type { FakeUsers } from "./local/memory-ports.ts";
 import type { PlanCompiler } from "./mysql/registry-store.ts";
 import type { FallbackInfo } from "./ports.ts";
+import { configProviderFactories } from "./config-provider.ts";
 
 /** 装配方式：local 是本机的假实现，intranet 是内网对接上的实现。 */
 export type PlatformMode = "local" | "intranet";
@@ -49,7 +58,22 @@ export const PLATFORM_ENV = {
   basePath: "DSP_BASE_PATH",
   trustProxy: "DSP_TRUST_PROXY",
   trustedProxies: "DSP_TRUSTED_PROXIES",
+  envFile: "DSP_ENV_FILE",
+  envFileRequired: "DSP_ENV_FILE_REQUIRED",
+  configProvider: "DSP_CONFIG_PROVIDER",
 } as const;
+
+/** 华为 SSO 的配置键（决策 D159）：SSO 提供方（外部 overlay）读它们；DSP 核心不写华为域名与 W3 参数。 */
+export const SSO_ENV = {
+  authorizeUrl: "DSP_SSO_AUTHORIZE_URL",
+  logoutUrl: "DSP_SSO_LOGOUT_URL",
+  devLogin: "DSP_SSO_DEV_LOGIN",
+} as const;
+
+/** 允许从外层 .env / 配置中心读进来的键：平台键 + 模型网关键 + SSO 键。白名单外的键一概不读。 */
+export function configWhitelist(): readonly string[] {
+  return [...Object.values(PLATFORM_ENV), ...Object.values(MODEL_ENV), ...Object.values(SSO_ENV)];
+}
 
 /**
  * 装配选项：全部显式给，不在这里读环境变量。库代码（startConsole 等）直接收它；
@@ -121,8 +145,7 @@ function modelEnv(env: NodeJS.ProcessEnv): Record<string, string | undefined> {
 }
 
 /** 环境变量 → 命令行入口要的选项。只认 PLATFORM_ENV 与模型网关的变量，其余一概不看。 */
-export function platformOptionsFromEnv(env: NodeJS.ProcessEnv): PlatformCli {
-  const mode = oneOf(text(env[PLATFORM_ENV.mode]), PLATFORM_ENV.mode, ["local", "intranet"], "local");
+export function platformOptionsFromEnv(env: NodeJS.ProcessEnv): PlatformCli {  const mode = oneOf(text(env[PLATFORM_ENV.mode]), PLATFORM_ENV.mode, ["local", "intranet"], "local");
   const mysqlUrl = text(env[PLATFORM_ENV.mysqlUrl]);
   const artifactDir = text(env[PLATFORM_ENV.artifactDir]);
   const notifyDir = text(env[PLATFORM_ENV.notifyDir]);
@@ -161,4 +184,118 @@ export function platformOptionsFromEnv(env: NodeJS.ProcessEnv): PlatformCli {
     dialogue: oneOf(text(env[PLATFORM_ENV.dialogue]), PLATFORM_ENV.dialogue, ["direct", "kernel"], "direct"),
     ...(historyDays === undefined ? {} : { historyDays }),
   };
+}
+
+// ───────────── 统一配置读取（决策 D157）：外层 .env + 配置中心 + 优先级 ─────────────
+
+/** 解析一份 .env 的文本：KEY=VALUE 一行一个，# 注释；值两侧的引号去掉；不展开变量。 */
+export function parseEnvFile(text: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const raw of text.split(/\r?\n/)) {
+    const line = raw.trim();
+    if (line === "" || line.startsWith("#")) continue;
+    const eq = line.indexOf("=");
+    if (eq <= 0) continue;
+    const key = line.slice(0, eq).trim().replace(/^export\s+/, "");
+    if (key === "" || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) continue;
+    let value = line.slice(eq + 1).trim();
+    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) value = value.slice(1, -1);
+    out[key] = value;
+  }
+  return out;
+}
+
+/** 默认的外层 .env：dsp 包的上一级（仓库根）的 .env。 */
+export function defaultEnvFile(): URL {
+  return new URL("../../../.env", import.meta.url);
+}
+
+/** 读一份 .env 文件；不存在返回 undefined。路径可以是绝对路径、相对路径或 URL。 */
+function readEnvFile(at: string | URL): Record<string, string> | undefined {
+  const cwd = process.cwd().replace(/\\/g, "/");
+  const path = typeof at === "string" && !/^[a-zA-Z]:[/\\]/.test(at) && !at.startsWith("/") ? new URL(at, `file://${cwd}/`).pathname : typeof at === "string" ? at : at.pathname;
+  let text: string;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+  return parseEnvFile(text);
+}
+
+/** 启动配置的说明（打印在启动横幅上）：只描述来源与条目数，不带任何值。 */
+export interface ConfigNote {
+  sources: string[];
+  fallback?: string;
+  file?: string;
+}
+
+/** 只保留白名单里的键：外层 .env 里其它项目的键一概不读进进程。 */
+function whitelistOnly(env: NodeJS.ProcessEnv): Record<string, string> {
+  const allowed = configWhitelist();
+  const out: Record<string, string> = {};
+  for (const key of allowed) {
+    const value = env[key];
+    if (value !== undefined && value.trim() !== "") out[key] = value;
+  }
+  return out;
+}
+
+/**
+ * 启动时拼一份环境（决策 D157）：进程环境变量 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 代码默认值。
+ * 只有白名单键进结果；配置中心没登记/不可用时回退并在说明里写明。密钥只进内存，说明不打印值。
+ */
+export async function loadPlatformCli(processEnv: NodeJS.ProcessEnv): Promise<{ cli: PlatformCli; note: ConfigNote }> {
+  const note: ConfigNote = { sources: [] };
+  const explicit = text(processEnv[PLATFORM_ENV.envFile]);
+  const required = ["1", "true", "yes"].includes((text(processEnv[PLATFORM_ENV.envFileRequired]) ?? "").toLowerCase());
+  const deployEnv = text(processEnv[PLATFORM_ENV.deployEnv]);
+
+  // 1) 外层 .env：显式路径优先；默认仓库根；有 DEPLOY_ENV 时同目录的 .env.<DEPLOY_ENV> 盖在上面
+  const baseAt = explicit === undefined ? defaultEnvFile() : explicit;
+  const base = readEnvFile(baseAt);
+  if (base === undefined) {
+    if (required) throw new RangeError(`环境变量 ${PLATFORM_ENV.envFile} 指定的配置文件不存在：${baseAt}`);
+    if (explicit === undefined) note.sources.push("没有外层 .env，只认环境变量");
+    else note.sources.push(`指定的 .env 不存在（${baseAt}），只认环境变量`);
+  } else {
+    note.file = typeof baseAt === "string" ? baseAt : baseAt.pathname;
+    note.sources.push("外层 .env");
+  }
+  let fileEnv: Record<string, string> = base ?? {};
+  if (deployEnv !== undefined && /^[a-z0-9_-]{1,16}$/i.test(deployEnv)) {
+    const overlayAt = typeof baseAt === "string" ? `${baseAt}.${deployEnv}` : new URL(`${baseAt.pathname}.${deployEnv}`, baseAt);
+    const overlay = readEnvFile(overlayAt);
+    if (overlay !== undefined) {
+      fileEnv = { ...fileEnv, ...overlay };
+      note.sources.push(`.env.${deployEnv}`);
+    }
+  }
+
+  // 2) 配置中心（决策 D158）：DSP_CONFIG_PROVIDER 指向 registerConfigProvider 登记的实现；没登记或出错就回退
+  let providerValues: Record<string, string | undefined> = {};
+  const providerName = text(processEnv[PLATFORM_ENV.configProvider]);
+  if (providerName !== undefined) {
+    const factory = configProviderFactories().get(providerName);
+    if (factory === undefined) {
+      note.fallback = `配置中心「${providerName}」没有登记实现，已回退到 .env 与环境变量`;
+    } else {
+      try {
+        const provider = await factory(processEnv);
+        providerValues = (await provider.load(configWhitelist())) ?? {};
+        note.sources.push(`配置中心（${provider.name}）`);
+      } catch {
+        note.fallback = `配置中心「${providerName}」不可用，已回退到 .env 与环境变量`;
+      }
+    }
+  }
+
+  // 3) 分层：文件 < 配置中心 < 进程环境变量；然后按白名单收口
+  const layered: Record<string, string | undefined> = { ...fileEnv, ...providerValues, ...whitelistOnly(processEnv) };
+  const merged: NodeJS.ProcessEnv = {};
+  for (const key of configWhitelist()) {
+    const value = layered[key];
+    if (value !== undefined) merged[key] = value;
+  }
+  return { cli: platformOptionsFromEnv(merged), note };
 }

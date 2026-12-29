@@ -74,6 +74,9 @@ npm run platform:sync -- <内网的代码目录> --apply    # 执行；目标里
 | `DSP_SESSION_COOKIE` | `dsp_session` | 会话 Cookie 名。平台反代透传哪个单点登录 Cookie 就设哪个；演示登录与接口鉴权都用它 |
 | `DSP_BASE_PATH` | 空 | 挂在前缀后面的路径前缀（nginx 共享域名时给 `/dsp` 这类）。所有路由（页面、接口、MCP、下载链接）都带它；空串表示整路径透传 |
 | `DSP_TRUSTED_PROXIES` | 空 | 可信反向代理的来源清单（IP/CIDR 逗号分隔）：只对清单里的对端采信转发头（X-Forwarded-Proto）、放开 MCP 回环检查 |
+| `DSP_ENV_FILE` | 仓库根 .env | 指定要读的 .env 文件（相对路径按启动目录解析）；显式路径优先（决策 D157） |
+| `DSP_ENV_FILE_REQUIRED` | 不给 | `1` 时 .env 不存在直接启动失败；默认不存在就跳过 |
+| `DSP_CONFIG_PROVIDER` | 不给 | 配置中心扩展实现的标识（registerConfigProvider 登记的名字）；不配就不启用（决策 D158） |
 | `DSP_TRUST_PROXY` | 不给 | 兼容保留：`1` 等价于信任内网私有段与回环；新部署请用 `DSP_TRUSTED_PROXIES` 显式列来源 |
 
 控制台会话走 `SessionPort`（`session.ts`）：`currentUser` 认人，`login` / `logout` 可选。本机实现是演示账号（`local/memory-ports.ts` 的 `createFakeSession`，按令牌认人、按账号名登录）；内网实现是单点登录（`intranet/auth.ts` 的 `createIntranetSession` 与 `SsoProvider`，只认 Cookie，登录与登出在平台的单点登录里完成）。控制台页面与接口只认端口，演示账号与单点登录是同一种东西的两个实现。会话 Cookie：Path 跟宿主前缀（默认 `/`）、HTTPS（含可信反代声明的 X-Forwarded-Proto）带 Secure；控制台非只读接口带 Origin 时校验与 Host 同源，跨站拒绝（`adapters/console/session.ts`）。
@@ -119,3 +122,6 @@ npm run platform:sync -- <内网的代码目录> --apply    # 执行；目标里
 - 几项平台事实没在环境里确认（E5 `queryReadOnly` 是否支持绑定参数、S1 沙箱隔离强度、F3 生产 MCP 鉴权），桩里按最保守的方式处理，对接时以实际为准。
 - 脚本沙箱与文件类渲染已经内置（本机与内网默认同一个实现）：含脚本的版本在沙箱自检通过后照常编译、调试与激活（须第二人）；文件类渲染目标直接可用。平台有自己的沙箱 / 渲染服务时替换对应的端口即可。异步任务（Prefer: respond-async）的任务存储接在 MySQL 第六张表 data_agent_dsp_job；通知端口默认用发件箱替身（DSP_NOTIFY_DIR 或产物目录 notify/）。
 - 网关是明文 HTTP、内网模式的缓存与限流是临时实现、llm 每日配额是进程内计数：这些在验证报告里都如实列出，多实例部署前要换。
+
+
+统一配置读取（决策 D157）：启动时按「进程环境变量 > 平台配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 代码默认值」分层；只读白名单键（平台键 + 模型网关键 + SSO 键 + 三个文件开关），外层 .env 里其它项目的键一概不读；密钥只进内存，启动说明只写来源与条目、不回显值。配置中心扩展接口在 `config-provider.ts`（ConfigProvider + registerConfigProvider），核心不引入任何配置中心 SDK；SSO 契约在 `intranet/sso.ts`（SsoProvider + SSO_ENV 三键：DSP_SSO_AUTHORIZE_URL / DSP_SSO_LOGOUT_URL / DSP_SSO_DEV_LOGIN），华为 W3 的实现由外部 overlay 提供。

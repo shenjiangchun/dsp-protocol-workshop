@@ -20,14 +20,17 @@
  */
 import { startConsole } from "./console/index.ts";
 import { DEMO_PORT } from "./demo.ts";
-import { ModelConfigError, platformOptionsFromEnv } from "../platform/index.ts";
+import { loadPlatformCli, ModelConfigError } from "../platform/index.ts";
 import type { FallbackInfo } from "../platform/ports.ts";
 
 const args = process.argv.slice(2).filter((arg) => !arg.startsWith("--"));
 const port = Number(args.find((arg) => /^\d+$/.test(arg)));
 const configFile = args.find((arg) => !/^\d+$/.test(arg));
 
-const cli = platformOptionsFromEnv(process.env);
+// 统一配置读取（决策 D157/D158）：进程环境变量 > 配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 默认值
+const loaded = await loadPlatformCli(process.env);
+const cli = loaded.cli;
+console.log(`  配置：${loaded.note.sources.join(" + ") || "只认环境变量"}${loaded.note.fallback === undefined ? "" : `（${loaded.note.fallback}）`}`);
 const intranet = cli.platform.mode === "intranet";
 const model = cli.platform.modelConfig;
 const demoPort = Number.isInteger(port) && port > 0 ? port : DEMO_PORT;

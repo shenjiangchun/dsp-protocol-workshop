@@ -1,7 +1,7 @@
 {
  "format": 1,
  "core": {
-  "README.md": "sha256:437cac144920f9225cc4f1fd775c7f0471ba0a800c59598f355543b65cc2daac",
+  "README.md": "sha256:2f12046130b19cb446d87e229eba689b415e68def26d4df6cd75ac7cf383e88c",
   "console/console.css": "sha256:99f59fc6c1af41c2934b04b35c5f2937ec9922db9b8b6023f8d4079024c9fc95",
   "console/favicon.svg": "sha256:4d227eb71203de362e01aaad95fdc2252860c55d43ab2b71606e88866023c69f",
   "console/index.html": "sha256:b9b60eeee1262f00f05a31e482d397aadf63eace8c8f05713c95a14635fd2956",
@@ -78,7 +78,7 @@
   "src/adapters/plan-catalog.ts": "sha256:89a579e7e9317fa60ffac296a1dd2d7b4902cac7f49d77e54c8343c420fb69a8",
   "src/adapters/runtime.ts": "sha256:835402a4dc8820a37d757b7043cbafe43d3e4c78c1c43a43e40cb00b2de2a48d",
   "src/adapters/schedule.ts": "sha256:47a6b40cdde69224df7e054046e45326497cca50d079a20ca02be0d639380459",
-  "src/adapters/start.ts": "sha256:be560b6429931589df58a235b714997e1c88600af54b4bbaaed4adf9092c7087",
+  "src/adapters/start.ts": "sha256:c01ec491f6be60353da881e41fefb2014be0ef6f6bb232c84faf2332c7597ab5",
   "src/core/errors.ts": "sha256:370245e26838a717fb33532ced4863c1fbd21c109e5363ff7a920ca04c13734e",
   "src/core/table.ts": "sha256:d97eac422d398a7ea303a55c9b325b1fb9ec279cdc98d2ffeaec3dc66b158f4d",
   "src/core/types.ts": "sha256:2738f7a65a4209ce3b4659f263c9a31cce6ca60a38da4031ef005f5b1bd3efbb",
@@ -201,6 +201,7 @@
   "test/adapters-http-server.test.ts": "sha256:90e64a1b118176967732482497fea193a1225835a6c1407fd4937f9119a672fa",
   "test/architecture.test.ts": "sha256:bf513cf42662b103403fb8632f2ba3861794d433b234e721d3ad7701a645b978",
   "test/async-jobs.test.ts": "sha256:1ac89a3c57802bcfd5c8a37ba0d09982019c765e1e94ffcb288c365ec5b23f13",
+  "test/config-loading.test.ts": "sha256:81275042bdf4eee98709d8d6990a954a9f07eaafee2dc7e78ddf5c09d86f1a32",
   "test/console-api.test.ts": "sha256:c661f89bb2fb598af1d8006d0ec379c79f20152325db846956004d37debce319",
   "test/console-assembly.test.ts": "sha256:c050a6d11033f34f4c55dc31e4305b887509d4d04d1f5626f949da5245327d41",
   "test/console-assess.test.ts": "sha256:96aeaa6f5432ee1be6d24337c28aad87f1cb78dd0011e333ba32348aa0a756f6",
@@ -329,7 +330,7 @@
   "verify/multi-node.ts": "sha256:b91eb2246541cd3b1be3f37d0612679cd42bfa6aa7cdc621cfede4451bcfa50e",
   "verify/walkthrough-check.mjs": "sha256:2345a0024aff66ac6850300b4e39066a55ad371c5f0a12c9f6b53394bcded8cd",
   "verify/walkthrough-server.mts": "sha256:77da08cc3a47670492b92c1bae6bc97a3d2f4aa8190a6991b35875c564d02327",
-  "verify/验证报告.md": "sha256:c6c253a7248890a5856f9e4d61b5e0bdf88011310223f9ac4128a728350c8f32"
+  "verify/验证报告.md": "sha256:8b97cc7779ea70890a9747d0d5b210fa503f4b4d176d47011ce9af1425292e0c"
  },
  "intranet": {
   "src/platform/intranet/auth.ts": "sha256:1c03807292a77abceb201e6eaace0b29e2ba0104db833f04188d840987b8c460",
@@ -342,6 +343,7 @@
   "src/platform/intranet/query.ts": "sha256:6c3ee78b7b4b8c5b81d0b079a71f526da31ae4e98b7c7ef959c9e3a7a6752295",
   "src/platform/intranet/render.ts": "sha256:0b0ce9bc4fbc0144c2ce2969a9bcb2a0a90e0831f8f50f5f3518dec235436756",
   "src/platform/intranet/sandbox.ts": "sha256:9c9d01379f58ad9d2dfea2601ae936a9e0b245b95224557c615f773d03fc7ee5",
-  "src/platform/intranet/semantics.ts": "sha256:79cd076899d92aa5480812483759b6265be7459e435fe7c6dd25354fbf49ab6f"
+  "src/platform/intranet/semantics.ts": "sha256:79cd076899d92aa5480812483759b6265be7459e435fe7c6dd25354fbf49ab6f",
+  "src/platform/intranet/sso.ts": "sha256:b0d5c4783427ffb795b76a5b22b6087644b01fef8bd1e73fc82d2a78c0bf1a55"
  }
 }

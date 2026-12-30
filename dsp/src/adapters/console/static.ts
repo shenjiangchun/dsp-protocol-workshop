@@ -60,9 +60,34 @@ export async function serveFile(root: string, rel: string): Promise<GatewayRespo
   }
 }
 
+/** 页面入口的注入项：宿主前缀（DSP_BASE_PATH）与部署形态（local / intranet）。 */
+export interface FrontOptions {
+  basePath?: string;
+  mode?: string;
+}
+
+/** 把 index.html 里的站内绝对路径加上宿主前缀，并注入 window.__DSP_BASE__ 供页面脚本拼接接口与文件地址。 */
+export function frontIndexHtml(source: string, options: FrontOptions = {}): string {
+  const base = options.basePath ?? "";
+  const label = options.mode === "intranet" ? "内网对接" : "本机演示";
+  let html = source.replaceAll('"/console/static/', `"${base}/console/static/`);
+  html = html.replaceAll("（本机演示）", `（${label}）`);
+  html = html.replace('<span class="demo-tag">本机演示</span>', `<span class="demo-tag">${label}</span>`);
+  if (base !== "") {
+    const inject = `<script>window.__DSP_BASE__=${JSON.stringify(base)};</script>
+`;
+    html = html.replace('<script type="module"', `${inject}<script type="module"`);
+  }
+  return html;
+}
+
 /** 页面入口：/console 与 /console/static/… 交给这里，其余返回 undefined。 */
-export async function serveFront(path: string): Promise<GatewayResponse | undefined> {
-  if (path === "/console" || path === "/console/") return serveFile(FRONT_DIR, "index.html");
+export async function serveFront(path: string, options: FrontOptions = {}): Promise<GatewayResponse | undefined> {
+  if (path === "/console" || path === "/console/") {
+    const response = await serveFile(FRONT_DIR, "index.html");
+    if (response === undefined || response.status !== 200 || typeof response.body !== "string") return response;
+    return { ...response, body: frontIndexHtml(response.body, options) };
+  }
   if (path.startsWith("/console/static/")) return serveFile(FRONT_DIR, path.slice("/console/static/".length));
   return undefined;
 }

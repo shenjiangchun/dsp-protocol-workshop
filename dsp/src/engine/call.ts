@@ -43,7 +43,14 @@ export async function callProtocol(
   }
   const plan = lookup({ id: args.id, version: args.version, alias: args.alias });
   if (plan === undefined) {
-    throw dspError("NOT_FOUND", `被调协议 "${args.id}" 没有可用的版本`, "确认它已登记并激活，或检查 alias、version 是否写对", where);
+    const aliasWrong = args.alias !== undefined && args.alias !== "stable" ? `alias="${args.alias}" 不是已登记别名（只有 "stable" 或平台登记的别名）；` : "";
+    const target = args.version !== undefined ? `version=${args.version} 对应的版本没有激活` : "没有已激活的版本";
+    throw dspError(
+      "NOT_FOUND",
+      `被调协议 "${args.id}" 没有可用的版本（${target}）`,
+      `${aliasWrong}确认它已在环境信息里列出并已激活；跟随生效版本写 <call id="${args.id}" alias="stable"/>，固定版本写 version="1"（纯整数，不带 v；与 alias 只能二选一）`,
+      where,
+    );
   }
   state.callSeq++;
   const nestedRunId = `${state.runId}/${String(state.callSeq)}`;

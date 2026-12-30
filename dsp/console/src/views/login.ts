@@ -2,7 +2,7 @@
  * 登录页：单点登录入口、内网账号登录（devLogin，仅本地联调）或选一个演示账号。演示环境没有密码。
  */
 import type { SessionView } from "../../../src/adapters/console/types.ts";
-import { api } from "../api.ts";
+import { api, describeError } from "../api.ts";
 import { go, loadSession, state, user } from "../state.ts";
 import { button, h, tag, toast } from "../ui.ts";
 
@@ -25,7 +25,8 @@ export async function renderLogin(main: HTMLElement, params: URLSearchParams): P
         go(back);
       } catch (err) {
         el.disabled = false;
-        toast(err instanceof Error ? err.message : String(err), "danger");
+        const described = describeError(err);
+        toast(described.hint === undefined ? described.title : `${described.title}（${described.hint}）`, "danger");
       }
     } },
       h("span", { class: "avatar avatar-lg", "aria-hidden": "true" }, account.name.slice(0, 1)),
@@ -44,8 +45,9 @@ export async function renderLogin(main: HTMLElement, params: URLSearchParams): P
         cards.length === 0 ? "" : h("p", { class: "muted small" }, "或选择一个演示账号："));
 
   // 内网联调（决策 D178）：平台只开了测试登录、没配 SSO 入口时（configured=false），给一个内网账号输入框
+  const devAccounts = session.sso?.devAccounts ?? [];
   const devLogin = session.sso?.devLogin !== true ? null : (() => {
-    const account = h("input", { type: "text", placeholder: "内网账号（如 s00807290）", "aria-label": "内网账号" });
+    const account = h("input", { type: "text", placeholder: devAccounts.length > 0 ? `内网账号（如 ${devAccounts[0]}）` : "内网账号（如 s00807290）", "aria-label": "内网账号" });
     account.style.width = "260px";
     const submit = button("账号登录", {
       kind: ssoButton === null ? "primary" : "ghost",
@@ -60,11 +62,14 @@ export async function renderLogin(main: HTMLElement, params: URLSearchParams): P
           go(back);
         } catch (err) {
           submit.disabled = false;
-          toast(err instanceof Error ? err.message : String(err), "danger");
+          const described = describeError(err);
+          toast(described.hint === undefined ? described.title : `${described.title}（${described.hint}）`, "danger");
         }
       },
     });
-    return h("div", { class: "row" }, account, submit);
+    return h("div", { class: "stack" },
+      h("div", { class: "row" }, account, submit),
+      devAccounts.length === 0 ? "" : h("p", { class: "muted small" }, `可用演示账号：${devAccounts.join("、")}（也可以用上面的平台单点登录选账号）`));
   })();
 
   const description = ssoLogin !== undefined

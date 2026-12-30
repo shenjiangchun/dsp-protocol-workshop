@@ -249,7 +249,7 @@ for (const line of LINES) {
       const error = await fail(client({ timeoutMs: 150 }).complete(ASK));
       assert.equal(error.kind, "timeout");
       assert.equal(error.status, undefined);
-      assert.match(error.message, /^连接模型网关失败：超过时限或被取消$/);
+      assert.match(error.message, /^连接模型网关失败：超过总时限 150 毫秒（已等待 \d+ 秒）$/);
     });
 
     it("连不上：network；网关没回就断也是 network", async () => {

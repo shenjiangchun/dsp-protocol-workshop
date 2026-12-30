@@ -7,6 +7,7 @@ import { decide, secondPersonReasons } from "../../registry/gate.ts";
 import { allSteps } from "../../protocol/graph.ts";
 import { protocolRisk } from "../../protocol/rules.ts";
 import type { Plan, ProtocolFacts } from "../../protocol/plan.ts";
+import { displayNameOf } from "./session.ts";
 import type { ConsoleState } from "./state.ts";
 import { caliberView } from "./caliber.ts";
 import type {
@@ -73,7 +74,6 @@ export async function listServices(state: ConsoleState, stats?: Map<string, Call
     const versions = await runtime.registry.listVersions(service.id);
     const latest = latestOf(versions);
     const doc = latest === undefined ? undefined : loadXml(latest.xml).doc;
-    const owner = state.users.find((user) => user.id === service.ownerId);
     const stat = stats?.get(service.id);
     const pending = versions.find((record) => record.state === "draft" && (service.activeVersion === undefined || record.version > service.activeVersion));
     const item: ServiceListItem = {
@@ -81,7 +81,7 @@ export async function listServices(state: ConsoleState, stats?: Map<string, Call
       name: service.name,
       description: doc?.meta.description ?? "",
       ownerId: service.ownerId,
-      ownerName: owner?.name ?? service.ownerId,
+      ownerName: displayNameOf(state, service.ownerId),
       latestVersion: latest?.version ?? 0,
       enabled: service.enabled,
       status: statusOf(service),
@@ -113,7 +113,7 @@ function versionSummary(record: VersionRecord, activePlan: Plan | undefined, sta
     issues: record.issues.map(issueView),
     warnings: (record.warnings ?? []).map(issueView),
     createdBy: record.createdBy,
-    createdByName: state.users.find((user) => user.id === record.createdBy)?.name ?? record.createdBy,
+    createdByName: displayNameOf(state, record.createdBy),
     createdAt: record.createdAt,
     risk: riskOf(record.plan, record.xml, state),
     needsSecondPerson: record.plan === undefined ? false : secondPersonReasons(record.plan.facts).length > 0,
@@ -122,7 +122,7 @@ function versionSummary(record: VersionRecord, activePlan: Plan | undefined, sta
   if (compat !== undefined) summary.compat = compat;
   if (record.pending !== undefined) summary.pending = { breaking: [...record.pending.breaking], at: record.pending.at, by: record.pending.by };
   if (record.review !== undefined) {
-    summary.review = { reviewerId: record.review.reviewerId, reviewerName: state.users.find((user) => user.id === record.review?.reviewerId)?.name ?? record.review.reviewerId, at: record.review.at };
+    summary.review = { reviewerId: record.review.reviewerId, reviewerName: displayNameOf(state, record.review.reviewerId), at: record.review.at };
   }
   const note = state.notes.get(`${record.serviceId}@${record.version}`);
   if (note !== undefined) summary.note = note;

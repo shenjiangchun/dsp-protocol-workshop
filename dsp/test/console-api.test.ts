@@ -487,7 +487,7 @@ describe("控制台：页面接口、MCP 入口与静态页面", () => {
       // 回调换票：校验 state → 下发会话 Cookie → 跳回
       const done = await fetch(`${handle.url}/console/api/sso/callback?state=${state}&code=c1`, { redirect: "manual" });
       assert.equal(done.status, 302);
-      assert.equal(done.headers.get("location"), "#/services");
+      assert.equal(done.headers.get("location"), "/console/#/services", "hash 回跳补成站内绝对路径，避免浏览器解析成回调自身");
       assert.match(done.headers.get("set-cookie") ?? "", /dsp_session=ticket-c1/);
       // state 只能用一次；没有 state 或错 state 一律 400
       const reused = await fetch(`${handle.url}/console/api/sso/callback?state=${state}&code=c1`, { redirect: "manual" });
@@ -516,14 +516,16 @@ describe("控制台：页面接口、MCP 入口与静态页面", () => {
         return null;
       },
       async devLogin(account) {
-        return account === "s00807290" ? { user: { id: "s00807290", roles: [], isAdmin: true }, token: `dev-${account}` } : null;
+        return account === "s00807290" ? { user: { id: "s00807290", name: "张工", title: "数据工程师", roles: [], isAdmin: true }, token: `dev-${account}` } : null;
       },
+      devAccounts: () => ["s00807290", "s00807291"],
     };
     const h1 = await startConsole({ port: 0, history: false, sso: devOnly });
     try {
-      const view = ((await (await fetch(`${h1.url}/console/api/session`)).json()) as { sso: { configured: boolean; login?: string; devLogin?: boolean } }).sso;
+      const view = ((await (await fetch(`${h1.url}/console/api/session`)).json()) as { sso: { configured: boolean; login?: string; devLogin?: boolean; devAccounts?: string[] } }).sso;
       assert.equal(view.configured, false);
       assert.equal(view.devLogin, true);
+      assert.deepEqual(view.devAccounts, ["s00807290", "s00807291"], "可用账号清单经 session 暴露给登录页");
       assert.equal("login" in view && view.login !== undefined, false);
     } finally {
       await h1.close();
@@ -545,6 +547,8 @@ describe("控制台：页面接口、MCP 入口与静态页面", () => {
       assert.match(login.headers.get("set-cookie") ?? "", /dsp_session=dev-s00807290/);
       const wrong = await fetch(`${h2.url}/console/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: "nobody" }) });
       assert.equal(wrong.status, 400);
+      const wrongBody = (await wrong.json()) as { error: { hint?: string; message: string } };
+      assert.match(wrongBody.error.hint ?? "", /可用账号：s00807290、s00807291/, "账号不对时提示列出可用账号");
     } finally {
       await h2.close();
     }

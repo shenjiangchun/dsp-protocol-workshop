@@ -44,7 +44,7 @@ const platform = {
   },
   // 本机演示的出站白名单：放行这个服务上的演示接口，协议里的 http 步骤经真实的 HTTP 客户端访问它；环境变量里登记的也一并放行。
   // 内网的名单只在 DSP_OUTBOUND 里给
-  outbound: intranet ? cli.platform.outbound : [`http://127.0.0.1:${demoPort}/demo-api/`, ...(cli.platform.outbound ?? [])],
+  outbound: intranet ? cli.platform.outbound : [`http://127.0.0.1:${demoPort}${cli.platform.basePath ?? ""}/demo-api/`, ...(cli.platform.outbound ?? [])],
 };
 
 const handle = await startConsole({
@@ -74,8 +74,9 @@ const assembled = handle.state.platform;
 const gatewayModel = assembled.model;
 console.log("");
 console.log("  协议工坊 · 协议化数据服务（本机演示）");
-console.log(`  页面：${handle.url}/console/`);
-console.log(`  接口：${handle.url}/v1/…    MCP：${handle.url}/mcp`);
+const prefix = cli.platform.basePath ?? "";
+console.log(`  页面：${handle.url}${prefix}/console/`);
+console.log(`  接口：${handle.url}${prefix}/v1/…    MCP：${handle.url}${prefix}/mcp`);
 if (intranet) {
   console.log(`  对接：内网模式。还没对接的端口（用到即报未对接）${assembled.pending.length === 0 ? "：无" : ""}`);
   for (const item of assembled.pending) console.log(`        · ${item}`);
@@ -84,7 +85,7 @@ if (intranet) {
 }
 console.log(`  存储：${storage.kind === "memory" ? "内存（重启之后演示数据重新种一遍）" : `MySQL ${storage.version}（${storage.tables.join("、")}）`}`);
 console.log(`  定时：真调度器在计时，已登记 ${jobs} 个任务。`);
-console.log(`  出站：${assembled.outbound === undefined ? "没有配白名单，http 步骤一律被拒" : `放行 ${assembled.outbound.size()} 个地址前缀（${intranet ? "DSP_OUTBOUND" : `含 ${handle.url}/demo-api/`}）；http 步骤经真实客户端访问`}。`);
+console.log(`  出站：${assembled.outbound === undefined ? "没有配白名单，http 步骤一律被拒" : `放行 ${assembled.outbound.size()} 个地址前缀（${intranet ? "DSP_OUTBOUND" : `含 ${handle.url}${prefix}/demo-api/`}）；http 步骤经真实客户端访问`}。`);
 console.log(`  大模型：${gatewayModel === undefined ? "没有配置模型，协议里的 llm 步骤不能编译；智能体是离线规则版" : "llm 步骤已接模型网关（别名 default）"}。`);
 console.log(`  对话：${handle.state.kernelPort === undefined ? `直接调用智能体${handle.state.dialogueNote === undefined ? "（设 DSP_DIALOGUE=kernel 经内核账本）" : `：${handle.state.dialogueNote}`}` : "经 Keel 内核的命令账本（幂等、串行、可取消）"}。`);
 console.log(`  已装配 ${services.length} 个数据服务；${storage.kind === "memory" ? "数据与调用历史是编造的。" : intranet ? "" : "库里原有的服务都在，演示数据只在库为空时种过一次。"}${gatewayModel?.line ?? "智能体是离线规则版，没有接模型网关。"}`);

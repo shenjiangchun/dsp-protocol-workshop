@@ -3,7 +3,7 @@
  */
 import type { ServiceDetail } from "../../../src/adapters/console/types.ts";
 import { activateFlow } from "../actions.ts";
-import { api, describeError } from "../api.ts";
+import { api, describeError, withBase } from "../api.ts";
 import { callsTable, statusPill } from "../calls.ts";
 import { historyList, inputForm, kv, stepList } from "../components.ts";
 import type { InputForm } from "../components.ts";
@@ -107,13 +107,13 @@ function exposeBody(detail: ServiceDetail): HTMLElement {
   for (const expose of detail.expose) {
     const row = h("div", { class: "expose-row" });
     if (expose.kind === "api") {
-      const url = `${window.location.origin}${expose.path}${exampleQuery === "" ? "" : `?${exampleQuery}`}`;
-      const curl = `curl -b "dsp_session=alice-token" "${url}"`;
+      const url = `${window.location.origin}${withBase(expose.path ?? "")}${exampleQuery === "" ? "" : `?${exampleQuery}`}`;
+      const curl = `curl -b "dsp_session=<你的会话令牌>" "${url}"`;
       row.append(tag(expose.method ?? "GET", "method"), h("span", { class: "mono" }, expose.path), expose.rate === undefined ? "" : h("span", { class: "muted small" }, `限流 ${expose.rate}`), copyButton(() => curl, "复制 curl"), h("pre", { class: "code wrap small" }, curl));
     } else if (expose.kind === "mcp") {
       const args = Object.fromEntries(detail.inputs.filter((param) => param.default !== undefined).map((param) => [param.name, Number(param.default ?? "0")]));
       const rpc = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: expose.tool, arguments: args } }, null, 2);
-      row.append(tag("MCP", "tag-mcp"), h("span", { class: "mono" }, expose.tool), copyButton(() => `curl -b "dsp_session=alice-token" -H "Content-Type: application/json" -d '${rpc}' ${window.location.origin}/mcp`, "复制调用"), h("pre", { class: "code wrap small" }, rpc));
+      row.append(tag("MCP", "tag-mcp"), h("span", { class: "mono" }, expose.tool), copyButton(() => `curl -b "dsp_session=<你的会话令牌>" -H "Content-Type: application/json" -d '${rpc}' ${window.location.origin}${withBase("/mcp")}`, "复制调用"), h("pre", { class: "code wrap small" }, rpc));
     } else {
       row.append(tag("定时", "tag-schedule"), h("span", null, expose.detail ?? ""), h("span", { class: "mono small" }, expose.cron ?? ""), expose.tz === undefined ? "" : h("span", { class: "muted small" }, expose.tz));
       if (expose.next !== undefined) row.appendChild(h("span", { class: "small next-fire" }, `下次触发 ${fmt.short(expose.next)}`));
@@ -263,7 +263,7 @@ const isPickedFile = (value: unknown): value is PickedFile => typeof value === "
 /** 先上传文件（POST /dsp/files，请求体就是文件内容），返回句柄；调用时把句柄给进去。 */
 async function uploadPicked(file: PickedFile): Promise<string> {
   const bytes = Uint8Array.from(atob(file.base64), (ch) => ch.charCodeAt(0));
-  const res = await fetch(`/dsp/files?name=${encodeURIComponent(file.name)}`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": file.media }, body: bytes });
+  const res = await fetch(withBase(`/dsp/files?name=${encodeURIComponent(file.name)}`), { method: "POST", credentials: "same-origin", headers: { "Content-Type": file.media }, body: bytes });
   const parsed = (await res.json().catch(() => null)) as { handle?: string; error?: { message?: string } } | null;
   if (!res.ok || parsed?.handle === undefined) throw new Error(parsed?.error?.message ?? `上传「${file.name}」失败（HTTP ${res.status}）`);
   return parsed.handle;

@@ -12,6 +12,7 @@ import { createIntranetSession } from "../src/platform/intranet/auth.ts";
 import { consoleUserOf, denyCrossSite, loginCookie, logoutCookie } from "../src/adapters/console/session.ts";
 import { consoleSemanticsPort } from "../src/adapters/console/semantics.ts";
 import { createConsoleGateway } from "../src/adapters/console/router.ts";
+import { normalizeBack } from "../src/adapters/console/sso-routes.ts";
 import type { ConsoleState } from "../src/adapters/console/state.ts";
 import type { GatewayRequest } from "../src/gateway/types.ts";
 import { isSecureRequest, isTrustedProxy } from "../src/platform/session.ts";
@@ -265,6 +266,15 @@ describe("D145：控制台会话与宿主契约", () => {
     const users = [{ id: "alice", name: "李敏", title: "数据分析师", isAdmin: true, roles: [] }];
     assert.deepEqual(consoleUserOf(users, { id: "alice", roles: [], isAdmin: true }), { id: "alice", name: "李敏", title: "数据分析师", isAdmin: true, roles: [] });
     assert.deepEqual(consoleUserOf(users, { id: "u-9", name: "外网用户", roles: ["x"], isAdmin: false }), { id: "u-9", name: "外网用户", title: "", isAdmin: false, roles: ["x"] });
+    assert.deepEqual(consoleUserOf(users, { id: "u-9", name: "外网用户", title: "评审人", roles: ["x"], isAdmin: false }), { id: "u-9", name: "外网用户", title: "评审人", isAdmin: false, roles: ["x"] });
+  });
+
+  test("SSO 回跳地址：hash 补成带前缀的站内路径，绝对路径原样保留", () => {
+    assert.equal(normalizeBack("#/services", ""), "/console/#/services");
+    assert.equal(normalizeBack("#/services", "/dsp"), "/dsp/console/#/services");
+    assert.equal(normalizeBack("/dsp/console/#/services", "/dsp"), "/dsp/console/#/services");
+    assert.equal(normalizeBack(undefined, "/dsp"), "/dsp/console/");
+    assert.equal(normalizeBack("", "/dsp"), "/dsp/console/");
   });
 
   test("环境变量：Cookie 名、路径前缀、反代信任都认，写错的报错", () => {

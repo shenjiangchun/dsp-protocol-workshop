@@ -450,6 +450,13 @@ describe("子协议调用", () => {
     const result = await execute(options(makePlan([step("call")]), fakeTools({ call: callChild }), { lookupProtocol: () => undefined }));
     assert.equal(result.trace.error?.code, "NOT_FOUND");
     assert.equal(result.trace.error?.stepId, "call");
+    assert.match(result.trace.error?.hint ?? "", /alias="stable"/);
+    assert.match(result.trace.error?.hint ?? "", /version="1"/);
+    // 写错的 alias（把 alias 当成本地名字）：提示点明不是已登记别名
+    const wrongAlias: Behavior = async (call) => ({ products: { out: await call.rt.callProtocol({ id: "sales.customer.roster", alias: "rosterCall", args: {} }) } });
+    const aliased = await execute(options(makePlan([step("call")]), fakeTools({ call: wrongAlias }), { lookupProtocol: () => undefined }));
+    assert.match(aliased.trace.error?.message ?? "", /被调协议 "sales.customer.roster" 没有可用的版本/);
+    assert.match(aliased.trace.error?.hint ?? "", /alias="rosterCall" 不是已登记别名/);
   });
 
   test("子协议运行结束时回调 onProtocolRun：成败都调、带运行号与深度；回调出错不影响运行；调试模式不回调", async () => {

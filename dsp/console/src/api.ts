@@ -1,5 +1,6 @@
 /**
  * 页面调用控制台接口的封装。路径都相对于 /console/api/；401 时跳到登录页。
+ * 宿主前缀（DSP_BASE_PATH）由页面入口注入的 window.__DSP_BASE__ 给出，所有请求与下载地址都带上它。
  */
 import type {
   ActionView, AuditRow, CallPage, ConversationTurn, ConverseView, DebugView, DatasourceView, Draft, ErrorBody, FinishView, McpCallView, MonitorView,
@@ -20,6 +21,16 @@ export class ApiError extends Error {
   }
 }
 
+/** 宿主前缀（DSP_BASE_PATH）；没有前缀时是空串。 */
+export function basePathOf(): string {
+  return (window as unknown as { __DSP_BASE__?: string }).__DSP_BASE__ ?? "";
+}
+
+/** 给站内绝对路径（/console/…、/dsp/…）加上宿主前缀。 */
+export function withBase(path: string): string {
+  return `${basePathOf()}${path}`;
+}
+
 function queryOf(query: Record<string, string | number | undefined>): string {
   const params = new URLSearchParams();
   for (const [key, value] of Object.entries(query)) if (value !== undefined && value !== "") params.set(key, String(value));
@@ -28,7 +39,7 @@ function queryOf(query: Record<string, string | number | undefined>): string {
 }
 
 async function request<T>(method: "GET" | "POST", path: string, query?: Record<string, string | number | undefined>, body?: unknown): Promise<T> {
-  const response = await fetch(`/console/api/${path}${queryOf(query ?? {})}`, {
+  const response = await fetch(withBase(`/console/api/${path}${queryOf(query ?? {})}`), {
     method,
     credentials: "same-origin",
     headers: body === undefined ? {} : { "Content-Type": "application/json" },
@@ -76,13 +87,21 @@ export const api = {
   converseStream: async (
     message: string,
     draft: Draft,
-    handlers: { onStage?: (stage: string, round: number) => void; onText?: (text: string) => void; onThinking?: (text: string) => void; onArtifact?: (round: number, xml?: string) => void },
+    handlers: {
+      onStage?: (stage: string, round: number) => void;
+      onText?: (text: string) => void;
+      onThinking?: (text: string) => void;
+      onArtifact?: (round: number, xml?: string) => void;
+      /** 取消当前生成：中止这次 HTTP 请求（服务端随后取消这条命令）。 */
+      signal?: AbortSignal;
+    },
   ): Promise<ConverseView> => {
-    const response = await fetch("/console/api/agent/converse", {
+    const response = await fetch(withBase("/console/api/agent/converse"), {
       method: "POST",
       credentials: "same-origin",
       headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
       body: JSON.stringify({ message, draft }),
+      ...(handlers.signal === undefined ? {} : { signal: handlers.signal }),
     });
     if (!response.ok || !response.body) {
       let parsed: unknown = null;
@@ -137,6 +156,8 @@ export const api = {
     return result;
   },
   finish: (xml: string, fixed?: unknown, note?: string, draft?: Draft): Promise<FinishView> => request("POST", "agent/finish", undefined, { xml, fixed, note, draft }),
+  /** 取消当前登录人正在生成的那条对话（不带 commandId 时取消会话里全部未完成的）。 */
+  cancel: (commandId?: string): Promise<{ ok: boolean; commandId?: string; message: string }> => request("POST", "agent/cancel", undefined, commandId === undefined ? {} : { commandId }),
   /** 和这段协议相似的已有服务（重复识别）。协议放请求体：查询串装不下几 KB 的协议。 */
   similar: (xml: string): Promise<{ similar: SimilarView[] }> => request("POST", "services/similar", undefined, { xml }),
   calls: (query: Record<string, string | number | undefined>): Promise<CallPage> => request("GET", "calls", query),

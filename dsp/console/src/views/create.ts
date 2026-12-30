@@ -15,7 +15,7 @@ import type { Child } from "../ui.ts";
 
 const EXAMPLES = ["各大区近 12 个月的销售汇总和目标达成率", "做一个客户销售排行，默认取前 10 名", "客户活动汇总，统计最近 90 天", "客户联系明细，可以按关键字搜"];
 /** 模型版不限于四个模板，示例可以更随意；避开已装好的服务名，点了就是新建。 */
-const MODEL_EXAMPLES = ["各大区近 12 个月的销售汇总和目标达成率", "各大区销售额的月度趋势，看近 24 个月", "按活动类型统计近 90 天的活动次数和总花费", "客户联系明细，可以按关键字搜"];
+const MODEL_EXAMPLES = ["各大区近 12 个月的销售汇总和目标达成率", "各大区销售额的月度趋势，看近 24 个月", "按活动类型统计近 90 天的活动次数和总花费", "查一下最近联系过的客户联系人和职位"];
 const OFFLINE: AgentInfo = { kind: "offline", label: "离线规则版 · 未接模型网关", description: "" };
 
 export async function renderCreate(main: HTMLElement, params: URLSearchParams): Promise<void> {
@@ -45,12 +45,17 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     rangeChips.replaceChildren(...datasourceList.datasources.map((ds) => h("button", {
       class: selectedDs.has(ds.id) ? "chip on" : "chip",
       onClick: () => {
+        if (busy) {
+          toast("正在生成中，先停止或等完成再切换数据源范围");
+          return;
+        }
         // 换范围是显式操作：已有的草稿与上下文清掉，不出现跨范围表（决策 D162 验收 7）
         selectedDs.has(ds.id) ? selectedDs.delete(ds.id) : selectedDs.add(ds.id);
         if (selectedDs.size === 0) selectedDs = new Set([ds.id]);
         persistRange();
         draft = { mods: {}, datasourceIds: [...selectedDs] };
-        if (xml !== undefined || lastView !== undefined) {
+        if (started || xml !== undefined || lastView !== undefined) {
+          started = false;
           xml = undefined;
           preview = undefined;
           lastOk = undefined;
@@ -91,13 +96,18 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     onKeyDown: (event: KeyboardEvent) => {
       if (event.key === "Enter" && !event.shiftKey) {
         event.preventDefault();
+        if (busy) return;
         void send(input.value);
       }
     } });
   const sendButton = button("", { kind: "primary", className: "send", iconName: "send", ariaLabel: "发送", title: "发送（Enter）", onClick: () => { void send(input.value); } });
   const composer = h("div", { class: "composer" }, input, sendButton);
+  // 生成中的等待条：已等待秒数 + 停止生成（发送/Enter/澄清提交共用 busy 锁，避免并发重复发）
+  const waitNote = h("span", { class: "small muted" }, "");
+  const stopButton = button("停止生成", { kind: "ghost", size: "sm", onClick: () => { void stopGeneration(); } });
+  const waitBar = h("div", { class: "row wait-bar", hidden: "" }, spinner(""), waitNote, h("span", { class: "grow" }), stopButton);
   const chatPanel = h("section", { class: "panel chat-panel" },
-    h("div", { class: "panel-head" }, h("h1", null, "和智能体对话"), tag(agent.label, "tag-second")), chat, suggest, composer);
+    h("div", { class: "panel-head" }, h("h1", null, "和智能体对话"), tag(agent.label, "tag-second")), chat, suggest, composer, waitBar);
 
   // 右栏：协议草稿 / 改动对比 + 调试
   const draftBox = h("div", { class: "debug-body" });
@@ -143,6 +153,10 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
   void refreshHistory();
 
   // ── 状态 ──
+  let busy = false;
+  let started = false;
+  let abortCtl: AbortController | undefined;
+  let waitingTimer: number | undefined;
   let draft: Draft = { mods: {}, datasourceIds: [...selectedDs] };
   let xml: string | undefined;
   let preview: PreviewView | undefined;
@@ -283,55 +297,94 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     chat.scrollTop = chat.scrollHeight;
   }
 
+  function startWaiting(): void {
+    busy = true;
+    sendButton.disabled = true;
+    const since = Date.now();
+    waitNote.textContent = "生成中… 已等待 0 秒";
+    waitBar.hidden = false;
+    if (waitingTimer !== undefined) window.clearInterval(waitingTimer);
+    waitingTimer = window.setInterval(() => { waitNote.textContent = `生成中… 已等待 ${Math.floor((Date.now() - since) / 1000)} 秒`; }, 1000);
+  }
+
+  function stopWaiting(): void {
+    busy = false;
+    sendButton.disabled = false;
+    if (waitingTimer !== undefined) { window.clearInterval(waitingTimer); waitingTimer = undefined; }
+    waitBar.hidden = true;
+  }
+
+  /** 停止生成：中止这次请求并通知服务端取消当前命令；不保存任何草稿或版本。 */
+  async function stopGeneration(): Promise<void> {
+    if (!busy) return;
+    abortCtl?.abort();
+    try { await api.cancel(); } catch { /* 取消接口失败也不影响本地停止：请求已经断开，服务端会按客户端断开关闭这条命令 */ }
+  }
+
   /** 发一句话走流式对话：用户气泡 + 思考气泡 + 结果应用。send 与澄清答案共用。 */
   async function streamConversation(message: string, draftArg: Draft, userBubble: string): Promise<void> {
+    if (busy) return;
+    started = true;
     pushMessage("user", [bubble(userBubble)]);
     const thinking = thinkingBubble(waiting);
     chat.appendChild(thinking.root);
     chat.scrollTop = chat.scrollHeight;
+    const controller = new AbortController();
+    const startedAt = Date.now();
+    abortCtl = controller;
+    startWaiting();
     try {
       const view = await api.converseStream(message, draftArg, {
+        signal: controller.signal,
         onStage(stage, round) {
           const label = `${STAGE_TEXT[stage] ?? waiting}${round > 1 ? `（第 ${round} 轮）` : ""}`;
           thinking.setStatus(label);
           thinking.log(label);
         },
-        onText(part) {
-          thinking.logText(part);
-        },
-        onThinking(part) {
-          thinking.logThinking(part);
-        },
-        onArtifact(round, xml) {
-          thinking.logArtifact(round, xml);
-        },
+        onText(part) { thinking.logText(part); },
+        onThinking(part) { thinking.logThinking(part); },
+        onArtifact(round, xml) { thinking.logArtifact(round, xml); },
       });
       // 结果出来后保留思考气泡：转圈换成对勾，中间过程留在对话里可展开回看
       thinking.finish("已完成");
       apply(view);
     } catch (err) {
-      // 出错也保留过程：转圈换成对勾，错误卡片跟在后面
-      thinking.finish("出错");
-      const described = describeError(err);
-      pushMessage("agent", [errorCard({ code: described.code, message: described.title, hint: described.hint })]);
+      if (controller.signal.aborted) {
+        // 用户主动停止：保留已收到的过程，不弹错误卡片
+        thinking.finish("已停止");
+        pushMessage("agent", [bubble("已停止生成，这次对话的结果没有保存。可以改了需求再发一次。")]);
+      } else {
+        // 出错也保留过程：转圈换成对勾，错误卡片跟在后面；带上已等待时长与重试按钮
+        thinking.finish("出错");
+        const described = describeError(err);
+        const waited = Math.round((Date.now() - startedAt) / 1000);
+        const hint = [described.hint, `已等待 ${waited} 秒`].filter((part): part is string => part !== undefined && part !== "").join("；");
+        const retry = button("重试", { size: "sm", iconName: "refresh", onClick: () => { if (!busy) void streamConversation(message, draftArg, message); } });
+        pushMessage("agent", [h("div", { class: "stack" }, errorCard({ code: described.code, message: described.title, hint }), h("div", { class: "row" }, retry))]);
+      }
     } finally {
-      sendButton.disabled = false;
+      abortCtl = undefined;
+      stopWaiting();
       input.focus();
     }
   }
 
   async function send(text: string): Promise<void> {
+    if (busy) return;
     const message = text.trim();
-    if (message === "") return;
+    if (message === "") {
+      toast("先说说你要什么数据服务（一句话需求）");
+      input.focus();
+      return;
+    }
     input.value = "";
-    sendButton.disabled = true;
     await streamConversation(message, draft, message);
   }
 
   /** 澄清答案回传（决策 D163）：answers 随草稿进下一轮，模型按回答继续生成。 */
   async function answerQuestions(base: Draft, answers: Record<string, string | string[]>): Promise<void> {
+    if (busy) return;
     draft = { ...base, answers };
-    sendButton.disabled = true;
     await streamConversation("（按上面的回答继续）", draft, "（回答了澄清问题）");
   }
 
@@ -377,7 +430,7 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
     const tabular = sample !== undefined && sample.type === "table";
     const fixed = sample === undefined ? undefined : {
       inputs: lastOk.inputs,
-      label: `调试固化：${Object.keys(lastOk.inputs).length === 0 ? "默认入参" : Object.entries(lastOk.inputs).map(([key, value]) => `${key}=${value}`).join("，")}`,
+      label: `调试固化：${Object.keys(lastOk.inputs).length === 0 ? "默认入参" : Object.entries(lastOk.inputs).map(([key, value]) => `${key}=${typeof value === "object" && value !== null && "base64" in value ? String((value as { name?: string }).name ?? "文件") : String(value)}`).join("，")}`,
       ...(tabular ? { rowsMin: 1, rowsMax: Math.max(1, sample.rowCount) } : {}),
       // 关键值断言（决策 D171）：单行表格把全部列取值固化下来，公式改了数值就变，激活时必失败
       ...(tabular && sample.rowCount === 1 ? { values: sample.columns.map((column, i) => ({ field: column.name, equals: String(sample.rows[0]?.[i] ?? "") })) } : {}),

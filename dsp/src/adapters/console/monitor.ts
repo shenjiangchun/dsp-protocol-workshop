@@ -2,6 +2,7 @@
  * 调用记录、监控指标、审计事件的视图组装。
  */
 import type { AuditEvent, CallRecord } from "../../runtime-contract.ts";
+import { displayNameOf } from "./session.ts";
 import type { ConsoleState } from "./state.ts";
 import type { AuditRow, Bucket, CallRow, MonitorView, ServiceStat } from "./types.ts";
 import { ERROR_LABEL } from "./views.ts";
@@ -120,13 +121,12 @@ export async function monitorView(state: ConsoleState, range: Range, serviceId: 
 
 /** 审计事件 → 页面行：服务名与操作人名换成中文名。 */
 export function auditRows(state: ConsoleState, events: readonly AuditEvent[], names: ReadonlyMap<string, string>): AuditRow[] {
-  const people = new Map(state.users.map((user) => [user.id, user.name]));
   return events.map((event) => ({
     type: event.type,
     serviceId: event.serviceId,
     serviceName: names.get(event.serviceId) ?? event.serviceId,
     ...(event.version === undefined ? {} : { version: event.version }),
-    actorId: people.get(event.actorId) ?? event.actorId,
+    actorId: displayNameOf(state, event.actorId),
     at: event.at,
     ...(event.detail === undefined ? {} : { detail: event.detail }),
   }));

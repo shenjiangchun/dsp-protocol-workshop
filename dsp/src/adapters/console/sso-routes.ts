@@ -28,12 +28,23 @@ const redirect = (location: string, setCookie?: string): { raw: GatewayResponse 
   raw: { status: 302, headers: { Location: location, "Cache-Control": "no-store", ...(setCookie === undefined ? {} : { "Set-Cookie": setCookie }) }, body: "" },
 });
 
+/**
+ * 回跳地址归一化：页面里只给 hash（#/services）时补成带宿主前缀的控制台路径（/console/#/services）。
+ * 相对 hash 直接做 Location 会被浏览器解析到回调地址自身，state 已消费，再请求就是 400。
+ */
+export function normalizeBack(raw: string | undefined, basePath: string): string {
+  const fallback = `${basePath}/console/`;
+  if (raw === undefined || raw === "") return fallback;
+  if (raw.startsWith("#")) return `${basePath}/console/${raw}`;
+  return raw;
+}
+
 /** 发起登录：生成 state（防 CSRF、记回跳地址）→ 302 到提供方的 authorize 地址。 */
 export async function ssoLogin(ctx: SsoRouteCtx): Promise<{ raw: GatewayResponse }> {
   const sso = ctx.state.sso;
   if (sso === undefined || !sso.isConfigured()) return fail("INPUT", "单点登录未配置", "配置 DSP_SSO_AUTHORIZE_URL 后重试");
   const state = randomUUID();
-  const back = str(ctx.query.back) ?? `${ctx.state.basePath}/console/`;
+  const back = normalizeBack(str(ctx.query.back), ctx.state.basePath);
   ctx.state.ssoStates.set(state, back);
   if (ctx.state.ssoStates.size > 1000) {
     const first = ctx.state.ssoStates.keys().next().value;

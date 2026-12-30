@@ -112,7 +112,7 @@ export function staleTests(previous: string | undefined, xml: string): StaleTest
 }
 
 /** 一轮对话：听懂的说法改槽位，渲染协议并编译，给出改动对比。离线规则版没有模型，进度事件用不上（参数保留，签名与模型版一致）。 */
-export async function converse(state: ConsoleState, message: string, draft: Draft, _onProgress?: (event: ProgressEvent) => void, _principal?: Principal): Promise<ConverseView> {
+export async function converse(state: ConsoleState, message: string, draft: Draft, _onProgress?: (event: ProgressEvent) => void, _principal?: Principal, _signal?: AbortSignal): Promise<ConverseView> {
   const text = message.trim();
   const services = (await state.runtime.registry.listServices()).map((service) => ({ id: service.id, name: service.name }));
   const first = draft.template === undefined && draft.serviceId === undefined;
@@ -221,13 +221,22 @@ const lastStepId = (doc: ProtocolDoc | undefined): string => (doc === undefined 
 /** 调试固化用例的名字。每个版本只有一条：升级时替换上一版带来的那条。 */
 export const DEBUG_CASE = "debug-run";
 
+/** 用例入参的文本形式：文件入参（调试表单给 { name, media, base64 }）固化成 data URL，其余按 String 写。 */
+function paramText(value: unknown): string {
+  if (typeof value === "object" && value !== null && typeof (value as { base64?: unknown }).base64 === "string") {
+    const file = value as { media?: string; base64: string };
+    return `data:${file.media ?? "application/octet-stream"};base64,${file.base64}`;
+  }
+  return String(value);
+}
+
 /** 把一次调试运行固化成验收用例，追加到 tests 段（没有就建一段）；name 只能是标识符。 */
 export function fixTestCase(xml: string, fixed: FixedCase, name: string = DEBUG_CASE): string {
   const doc = loadXml(xml).doc;
   const from = doc?.outputs[0]?.from ?? lastStepId(doc);
   const params = Object.entries(fixed.inputs)
     .filter(([, value]) => value !== undefined && value !== "")
-    .map(([key, value]) => `        <param name="${esc(key)}">${esc(String(value))}</param>`)
+    .map(([key, value]) => `        <param name="${esc(key)}">${esc(paramText(value))}</param>`)
     .join("\n");
   // 不给行数就不断言行数：产物不是表格时断言行数，这条用例在激活时会失败
   const expects: string[] = [fixed.rowsMin === undefined && fixed.rowsMax === undefined

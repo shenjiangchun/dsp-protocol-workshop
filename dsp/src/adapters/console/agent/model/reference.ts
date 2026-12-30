@@ -39,6 +39,14 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
 - enum 要写 source，指向语义层里登记的维度（环境信息里会给出可用的维度）。
 - 入参是接口的契约：后面所有的筛选、数量都从入参来，不要写死用户给出的数——用户说“近 12 个月”就声明一个 months 入参、默认 12。
 
+## 文件入参（type="file"）
+
+上传名单/表格要声明文件入参：
+
+    <param name="roster" type="file" label="客户名单" accept="text/csv" fields="customer_code:string,customer_name:string"/>
+
+- accept 写媒体类型；fields 写解析后的列名与类型。把 inputs.roster 当表格：formula 的 from / join 写 inputs.roster，列名用 fields 声明的。含 script 的服务激活需第二人确认。
+
 ## formula 步骤：聚合之后的计算
 
 数据源做不了的（关联、比值、占比、格式化、筛选已聚合的结果）放在 formula 步骤里，在内存里算：
@@ -87,7 +95,12 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
       <out name="items"/>
     </step>
 
-下游用 from="summary.items" 取它的输出。只能调用环境信息里列出的、已经生效的服务。
+- <call> 的 id 是被调服务的标识；版本定位二选一，**必须写且只能写一个**：
+  · alias="stable"：跟随当前生效版本（唯一的内置别名；别的别名只有平台登记过才能用）；
+  · version="1"：固定版本号，写纯整数（1，不是 "1" 也不是 v1）。
+  alias 是平台版本别名，不是这一步的本地名字。alias="rosterCall" ✗；version="1" alias="r" ✗；只有 alias="stable" 或 version="1" ✓。
+- 下游用 from="summary.items" 取它的输出。只能调用环境信息里列出的、已经生效的服务。
+- 能用 sql / query 直接算出来的需求，不要为了复用已有服务再包一层 protocol 步骤；确实要复用（例如已有服务接收文件入参）才调用。
 
 ## render 步骤：把结果做成文件（“能用的工具”里有 render 才可用）
 

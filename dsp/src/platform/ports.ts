@@ -20,11 +20,11 @@ export type Dialect = "mysql" | "opengauss" | "postgres" | "hive";
 
 export interface DatasourceInfo {
   id: string;
+  name?: string;        // 数据源显示名（平台上的中文名）；没有时页面显示「数据源 <id>」
+  description?: string; // 数据源的一句话说明；没有时页面显示通用说明
   dialect: Dialect;
-  /** 数据源的默认密级：未分级的列继承它。没有默认值时按秘密处理。 */
-  defaultRisk?: RiskLevel;
-  /** 数据源被标记为强制评审：它上面的服务须第二人激活。 */
-  forceReview?: boolean;
+  defaultRisk?: RiskLevel; // 数据源的默认密级：未分级的列继承它。没有默认值时按秘密处理
+  forceReview?: boolean;   // 数据源被标记为强制评审：它上面的服务须第二人激活
   /** 平台侧的行数上限（源会静默压到它）；内核按它判断截断，适配器在返回行数等于它时置 truncated。 */
   maxRows?: number;
   /** 该数据源的权限只能靠 SQL 重写落实（行级/维度）：权限适配器必须实现 authorizeSql，禁止回退表级 check。 */
@@ -47,10 +47,7 @@ export interface QueryRequest {
 export interface QueryResult {
   table: Table;
   elapsedMs: number;
-  /**
-   * 源侧截断的事实。适配器能按「多取一行」判断截断时不用给（上限 +1 行返回即可，多出的一行由内核自己判断）；
-   * 源把结果压到平台上限、拿不到多出的那一行时置 true，拿不准就当截断（宁可误报）。给了这个值就以它为准。
-   */
+  /** 源侧截断的事实：适配器能按「多取一行」判断时不用给；源压到上限拿不到多出的行时置 true，拿不准就当截断。给了以它为准。 */
   truncated?: boolean;
 }
 
@@ -64,6 +61,7 @@ export interface ColumnMeta {
   name: string;
   type?: string;
   risk?: RiskLevel;
+  comment?: string; // 列注释（平台目录带出）；没有时页面留空
   /** 维度类型（平台的 col_dim_type）；普通列没有。 */
   dimType?: string;
 }
@@ -81,6 +79,7 @@ export interface RegisteredTable {
   id: string;
   table: string;
   datasource: string;
+  comment?: string; // 表注释（平台目录带出）；没有时页面留空
   risk?: RiskLevel;
   /** 表/数据源被标记为强制评审：它上面的服务须第二人激活。 */
   forceReview?: boolean;

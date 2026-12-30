@@ -6,6 +6,7 @@ import { SESSION_COOKIE } from "../../platform/ports.ts";
 import { isSecureRequest } from "../../platform/session.ts";
 import type { SessionUser } from "../../platform/session.ts";
 import type { GatewayRequest } from "../../gateway/types.ts";
+import type { ConsoleState } from "./state.ts";
 import type { ConsoleUser } from "./types.ts";
 
 export { SESSION_COOKIE };
@@ -13,7 +14,12 @@ export { SESSION_COOKIE };
 /** 把会话端口认出的用户对上演示账号的显示名与头衔（内网上没有演示账号，名字用 id 或端口带的名字）。 */
 export function consoleUserOf(users: ConsoleUser[], user: SessionUser): ConsoleUser {
   const account = users.find((entry) => entry.id === user.id);
-  return { id: user.id, name: account?.name ?? user.name ?? user.id, title: account?.title ?? "", isAdmin: user.isAdmin, roles: [...user.roles] };
+  return { id: user.id, name: account?.name ?? user.name ?? user.id, title: account?.title ?? user.title ?? "", isAdmin: user.isAdmin, roles: [...user.roles] };
+}
+
+/** 账号标识对应的显示名：先看平台用户目录，再看演示账号表，都没有就用标识本身。 */
+export function displayNameOf(state: Pick<ConsoleState, "users" | "userNames">, id: string): string {
+  return state.userNames?.get(id) ?? state.users.find((user) => user.id === id)?.name ?? id;
 }
 
 /** 会话 Cookie：Path 跟宿主前缀走（默认 /），HTTPS（含可信反代声明的）带 Secure。 */

@@ -35,4 +35,6 @@ export interface SsoProvider {
   callback?(input: SessionCallbackInput): Promise<SsoLoginResult | null>;
   /** 仅本地联调：按账号换令牌。生产实现必须不提供（dev login 关闭后接口返回 400）。 */
   devLogin?(account: string): Promise<SsoLoginResult | null>;
+  /** 仅本地联调：可用账号标识清单（页面提示与错误文案列出，避免用户猜账号）。生产实现不提供。 */
+  devAccounts?(): readonly string[];
 }

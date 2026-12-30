@@ -84,7 +84,18 @@ export function thinkingBubble(initial: string): { root: HTMLElement; setStatus:
 /** 澄清问题卡片（决策 D163）：单选/多选/文本，带「为什么问」；必填答完才能提交。 */
 export function questionCard(questions: readonly ClarifyQuestion[], onSubmit: (answers: Record<string, string | string[]>) => void): HTMLElement {
   const answers: Record<string, string | string[]> = {};
-  const submit = button("提交答案", { kind: "primary", disabled: true, onClick: () => onSubmit(answers) });
+  let submitted = false;
+  let card: HTMLElement;
+  const submit = button("提交答案", { kind: "primary", disabled: true, onClick: () => {
+    // 提交后这张卡片就定稿了：禁用所有输入与按钮，旧卡片再点也不会重复发起对话
+    if (submitted) return;
+    submitted = true;
+    submit.disabled = true;
+    submit.textContent = "已提交";
+    card.querySelectorAll<HTMLInputElement | HTMLButtonElement>("input, select, textarea, button").forEach((el) => { el.disabled = true; });
+    card.classList.add("is-submitted");
+    onSubmit(answers);
+  } });
   const answered = (question: ClarifyQuestion): boolean => {
     const value = answers[question.id];
     return value !== undefined && value !== "" && (!Array.isArray(value) || value.length > 0);
@@ -117,8 +128,9 @@ export function questionCard(questions: readonly ClarifyQuestion[], onSubmit: (a
     });
     return h("div", { class: "q-row" }, h("b", null, `${question.question}${question.required ? "（必填）" : ""}`), reason, h("div", { class: "q-options" }, ...options));
   });
-  return h("div", { class: "q-card" },
+  card = h("div", { class: "q-card" },
     h("div", { class: "small muted" }, "先确认几件事："),
     ...rows,
     h("div", null, submit));
+  return card;
 }

@@ -64,7 +64,7 @@ function compareInputs(oldPlan: Plan, newPlan: Plan, breaking: string[]): void {
     }
     if (!isRequired(old) && isRequired(next)) breaking.push(`入参「${old.name}」由可选改为必填`);
     if (show(old.defaultValue) !== show(next.defaultValue)) {
-      breaking.push(`入参「${old.name}」的默认值由${quote(old.defaultValue)}改为${quote(next.defaultValue)}`);
+      breaking.push(`入参「${old.name}」的默认值由${quote(old.defaultValue)}改为${quote(next.defaultValue)}（不传 ${old.name} 的调用方结果会变）`);
     }
     const oldBounds = parseRange(old.range);
     const newBounds = parseRange(next.range);

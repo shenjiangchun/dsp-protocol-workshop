@@ -241,11 +241,12 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     label: `模型版 · ${options.model}`,
     description: `接了模型网关（${options.model}）。模型按环境里的数据源、表与列写协议，编译器把关；写错了把问题喂回去让它改。`,
   };
-  const complete: Completer = async (messages, onText, onThinking) => {
+  const complete: Completer = async (messages, onText, onThinking, signal) => {
     try {
       return await options.client.complete({
         system,
         messages,
+        ...(signal === undefined ? {} : { signal }),
         // 推理打开时上调输出预算：推理 token 计入上限，否则长推理会把正文截断成空（D166）
         maxTokens: options.maxTokens ?? THINKING_MAX_TOKENS,
         temperature: 0.2,
@@ -279,7 +280,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     };
   };
 
-  async function converse(state: ConsoleState, message: string, draft: Draft, onProgress?: (event: ProgressEvent) => void, principal?: Principal): Promise<ConverseView> {
+  async function converse(state: ConsoleState, message: string, draft: Draft, onProgress?: (event: ProgressEvent) => void, principal?: Principal, signal?: AbortSignal): Promise<ConverseView> {
     const text = message.trim();
     const services = await state.runtime.registry.listServices();
     // 这一轮给谁改：页面点名的服务 > 当前草稿所属的服务 > 这句话里点名的服务
@@ -386,7 +387,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
       ...await idClash(xml),
       ...await cacheNote(xml),
     ];
-    const generation: GenerateResult = await generate({ complete, request, compile, run, inspect, maxRepairs: options.maxRepairs, ...(onProgress === undefined ? {} : { onProgress }) });
+    const generation: GenerateResult = await generate({ complete, request, compile, run, inspect, maxRepairs: options.maxRepairs, ...(onProgress === undefined ? {} : { onProgress }), ...(signal === undefined ? {} : { signal }) });
     const final = generation.final;
     const done = final.meta?.done ?? NONE;
     const notDone = final.meta?.notDone ?? NONE;

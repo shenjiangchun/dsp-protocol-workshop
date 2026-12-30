@@ -74,7 +74,7 @@ async function renderFiles(call: ToolCall): Promise<ToolResult> {
   const media = out.media ?? fromPort ?? (MEDIA_BY_TARGET[target] ?? GENERIC_MEDIA);
   let stored: unknown;
   try {
-    stored = await store.put({ name: `${call.stepId}.${out.name}${extensionOf(target)}`, media, content, ttlMs: DEFAULT_ARTIFACT_TTL_MS });
+    stored = await store.put({ name: fileName(call.stepId, out.name, target), media, content, ttlMs: DEFAULT_ARTIFACT_TTL_MS });
   } catch (error) {
     throw portError(call, error, { message: "存放渲染结果失败", hint: "确认产物库可用" });
   }
@@ -90,9 +90,10 @@ function registeredTargets(port: RenderPort): string[] {
   return Array.isArray(targets) ? targets : [];
 }
 
-/** 文件在产物库里的名字：步骤名.产物名.扩展名。目标是简单名字时用它做扩展名，否则是 bin。 */
-function extensionOf(target: string): string {
-  return /^[a-z0-9]{1,10}$/.test(target) ? `.${target}` : ".bin";
+/** 文件在产物库里的名字：步骤名.产物名.扩展名；步骤名与产物名相同时只留一段（report.report.xlsx → report.xlsx）。目标是简单名字时用它做扩展名，否则是 bin。 */
+export function fileName(stepId: string, outName: string, target: string): string {
+  const ext = /^[a-z0-9]{1,10}$/.test(target) ? `.${target}` : ".bin";
+  return stepId === outName ? `${outName}${ext}` : `${stepId}.${outName}${ext}`;
 }
 
 /** 文件产物的名字与媒体类型：取声明为 file 的 out，没有就取第一个 out，都没有时叫 out。 */

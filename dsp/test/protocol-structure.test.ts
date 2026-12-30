@@ -243,9 +243,11 @@ describe("必写的属性与声明", () => {
 
   it("call 必须在 version 与 alias 里选一个", () => {
     const neither = one(`<step id="x" tool="protocol"><call id="x.y"/></step>`, "CALL_TARGET", "flow/step[@id='x']/call", "x");
-    assert.ok((neither.hint ?? "").includes("alias"));
+    assert.ok((neither.hint ?? "").includes('alias="stable"'));
+    assert.ok((neither.hint ?? "").includes('version="1"'));
     const both = one(`<step id="x" tool="protocol"><call id="x.y" version="1" alias="v"/></step>`, "CALL_TARGET", "flow/step[@id='x']/call", "x");
     assert.ok((both.hint ?? "").includes("删掉"));
+    assert.ok((both.hint ?? "").includes('alias="stable"') && (both.hint ?? "").includes('version="1"'));
     clean(`<step id="x" tool="protocol"><call id="x.y" version="3"/><arg name="k">1</arg></step>`);
     clean(`<step id="x" tool="protocol"><call id="x.y" alias="v"/><arg name="k">1</arg></step>`);
   });

@@ -94,7 +94,8 @@ async function session(ctx: Ctx): Promise<unknown> {
     : "演示环境：数据与调用历史是编造的；智能体是离线规则版，没有接模型网关。";
   // 单点登录（决策 D165）：页面按 configured 决定显示 SSO 按钮还是账号卡片；login 是跳转路径，devLogin 为真时显示内网账号输入框（D178）
   const configured = ctx.state.sso?.isConfigured() === true;
-  const ssoOut = { configured, ...(configured ? { login: `${ctx.state.basePath}/console/api/sso/login` } : {}), ...(ctx.state.sso?.devLogin !== undefined ? { devLogin: true } : {}), ...(ctx.state.loginUrl === undefined ? {} : { loginUrl: ctx.state.loginUrl }) };
+  const devAccounts = ctx.state.sso?.devLogin === undefined ? undefined : ctx.state.sso.devAccounts?.();
+  const ssoOut = { configured, ...(configured ? { login: `${ctx.state.basePath}/console/api/sso/login` } : {}), ...(ctx.state.sso?.devLogin !== undefined ? { devLogin: true } : {}), ...(devAccounts === undefined || devAccounts.length === 0 ? {} : { devAccounts: [...devAccounts] }), ...(ctx.state.loginUrl === undefined ? {} : { loginUrl: ctx.state.loginUrl }) };
   return { user, accounts: ctx.state.users, notice, agent, sso: ssoOut };
 }
 
@@ -108,7 +109,10 @@ async function login(ctx: Ctx): Promise<Raw> {
   const secure = secureCookie(ctx.req, ctx.state.trustedProxies);
   if (dev !== undefined) {
     const result = await dev(str(ctx.body.userId) ?? "");
-    if (result === null) return { raw: fail("INPUT", 400, `没有这个账号：${str(ctx.body.userId) ?? ""}`, "只认本地联调登记的账号") };
+    if (result === null) {
+      const accounts = sso?.devAccounts?.() ?? [];
+      return { raw: fail("INPUT", 400, `没有这个账号：${str(ctx.body.userId) ?? ""}`, accounts.length > 0 ? `只认本地联调登记的账号；可用账号：${accounts.join("、")}` : "只认本地联调登记的账号") };
+    }
     return { raw: json(200, { user: consoleUserOf(ctx.state.users, result.user) }, { "Set-Cookie": loginCookie(result.token, ctx.state.cookieName, ctx.state.basePath, secure) }) };
   }
   const login = ctx.state.session.login;
@@ -267,7 +271,7 @@ async function agentConverse(ctx: Ctx): Promise<unknown> {
     message,
     requestId: str(ctx.body.requestId),
     signal: ctx.req.signal,
-    run: () => ctx.state.agent.converse(ctx.state, message, draft, undefined, principalOf(ctx.req, ctx.user, ctx.state.cookieName)),
+    run: (_message, signal) => ctx.state.agent.converse(ctx.state, message, draft, undefined, principalOf(ctx.req, ctx.user, ctx.state.cookieName), signal),
   });
   const { value, ...dialogue } = outcome;
   recordTurn(ctx.state, message, value);
@@ -319,7 +323,7 @@ function streamConverse(ctx: Ctx, message: string, draft: Draft): StreamResponse
             message,
             requestId: str(ctx.body.requestId),
             signal: ctx.req.signal,
-            run: () => ctx.state.agent.converse(ctx.state, message, draft, (progress) => send(progress.kind, progress), principalOf(ctx.req, ctx.user, ctx.state.cookieName)),
+            run: (_message, signal) => ctx.state.agent.converse(ctx.state, message, draft, (progress) => send(progress.kind, progress), principalOf(ctx.req, ctx.user, ctx.state.cookieName), signal),
           });
           const { value, ...dialogue } = outcome;
           recordTurn(ctx.state, message, value);

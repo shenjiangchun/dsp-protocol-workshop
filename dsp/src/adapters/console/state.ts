@@ -20,8 +20,8 @@ import type { AgentInfo, ConversationTurn, ConverseView, ConsoleUser, Draft, Mod
  */
 export interface ConsoleAgent {
   readonly info: AgentInfo;
-  /** 对话。onProgress 给生成过程的进度（模型正文增量、推理、阶段、每轮的协议），页面流式展示用（决策 D155/D166）；principal 是试运行身份（决策 D167）。 */
-  converse(state: ConsoleState, message: string, draft: Draft, onProgress?: (event: ProgressEvent) => void, principal?: Principal): Promise<ConverseView>;
+  /** 对话。onProgress 给生成过程的进度（模型正文增量、推理、阶段、每轮的协议），页面流式展示用（决策 D155/D166）；principal 是试运行身份（决策 D167）；signal 中止时取消模型调用。 */
+  converse(state: ConsoleState, message: string, draft: Draft, onProgress?: (event: ProgressEvent) => void, principal?: Principal, signal?: AbortSignal): Promise<ConverseView>;
 }
 
 export interface ConsoleState {
@@ -38,6 +38,8 @@ export interface ConsoleState {
   conversations: ConversationTurn[];
   /** 可以登录的账号（页面登录框的清单；内网上没有，从单点登录进来）。 */
   users: ConsoleUser[];
+  /** 账号标识 → 显示名（内网对接层给了 userDirectory 或本机演示账号时给出；服务作者、操作人等按它显示中文名）。 */
+  userNames?: ReadonlyMap<string, string>;
   /** 控制台会话：登录、当前用户、登出。演示账号与平台单点登录是同一种东西的两个实现（platform/local 与 platform/intranet）。 */
   session: SessionPort;
   /** 会话 Cookie 名（宿主契约 DSP_SESSION_COOKIE）。 */

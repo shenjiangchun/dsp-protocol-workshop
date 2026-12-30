@@ -48,4 +48,21 @@ describe("调试固化（决策 D171）", () => {
     assert.deepEqual(result.errors, []);
     assert.deepEqual(result.doc?.tests[0]?.expects.slice(1).map((expect) => [expect.field, expect.equals]), [["region", "east"]]);
   });
+
+  test("文件入参的调试值固化成 data URL，不是 [object Object]", () => {
+    const xml = fixTestCase(BASE, {
+      inputs: { roster: { name: "roster.csv", media: "text/csv", base64: "Y3VzdG9tZXJfY29kZQ==" }, months: 12 },
+      label: "调试固化：roster=roster.csv",
+      rowsMin: 1,
+      rowsMax: 3,
+    });
+    const result = loadProtocol(xml);
+    assert.deepEqual(result.errors, []);
+    const withParams = result.doc?.tests[0]?.with ?? [];
+    assert.deepEqual(withParams.map((item) => [item.name, item.value]), [
+      ["roster", "data:text/csv;base64,Y3VzdG9tZXJfY29kZQ=="],
+      ["months", "12"],
+    ]);
+    assert.equal(xml.includes("[object Object]"), false);
+  });
 });

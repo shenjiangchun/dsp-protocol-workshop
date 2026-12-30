@@ -49,17 +49,23 @@ async function draw(main: HTMLElement, _params: URLSearchParams, services: reado
   const rowsBox = h("div");
   const tbody = h("tbody");
   const visibleCount = h("span", { class: "muted small" });
+  let currentQuery = keyword;
 
   const renderRows = (list: readonly ServiceListItem[]): void => {
     tbody.replaceChildren();
     for (const item of list) tbody.appendChild(row(item, refresh));
     if (list.length === 0) {
-      tbody.appendChild(h("tr", null, h("td", { colspan: "6" }, stateBox("empty", "这个数据源上还没有服务", "从「新建服务」开始：说一句话，调试满意后完成。"))));
+      // 搜索没有匹配与这个数据源本来没有服务是两回事：空态文案分开写
+      const empty = currentQuery === ""
+        ? stateBox("empty", "这个数据源上还没有服务", "从「新建服务」开始：说一句话，调试满意后完成。")
+        : stateBox("empty", `没有匹配「${currentQuery}」的服务`, "换个关键词，或清空搜索框看全部服务。");
+      tbody.appendChild(h("tr", null, h("td", { colspan: "6" }, empty)));
     }
     visibleCount.textContent = `${list.length} / ${total} 个服务`;
   };
   const filterRows = (q: string): void => {
-    renderRows(q === "" ? services : services.filter((item) => `${item.name} ${item.id}`.toLowerCase().includes(q)));
+    currentQuery = q.trim();
+    renderRows(currentQuery === "" ? services : services.filter((item) => `${item.name} ${item.id}`.toLowerCase().includes(currentQuery)));
   };
   filterRows(keyword);
 

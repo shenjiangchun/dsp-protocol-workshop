@@ -9,7 +9,10 @@ import type { AuthenticatorInput } from "./ports.ts";
 
 export interface SessionUser {
   id: string;
+  /** 显示名；没有时页面显示账号标识。 */
   name?: string;
+  /** 头衔（如「数据分析师」）；没有时页面不显示头衔。 */
+  title?: string;
   roles: readonly string[];
   isAdmin: boolean;
 }

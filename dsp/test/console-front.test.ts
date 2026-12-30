@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 import test from "node:test";
+import { frontIndexHtml } from "../src/adapters/console/static.ts";
 
 const FRONT = resolve(import.meta.dirname, "..", "console");
 
@@ -58,4 +59,17 @@ test("页面入口引用的脚本与样式都存在", () => {
     const file = join(FRONT, ref.replace("/console/static/", ""));
     assert.ok(statSync(file).isFile(), `入口引用的 ${ref} 应存在`);
   }
+});
+
+test("页面入口：有宿主前缀时静态引用与注入的 __DSP_BASE__ 都带前缀，内网模式换标签", () => {
+  const html = readFileSync(join(FRONT, "index.html"), "utf8");
+  const plain = frontIndexHtml(html, { basePath: "", mode: "local" });
+  assert.ok(plain.includes('href="/console/static/console.css"'));
+  assert.ok(plain.includes('<span class="demo-tag">本机演示</span>'));
+  const prefixed = frontIndexHtml(html, { basePath: "/dsp", mode: "intranet" });
+  assert.ok(prefixed.includes('href="/dsp/console/static/console.css"'));
+  assert.ok(prefixed.includes('src="/dsp/console/static/src/main.ts"'));
+  assert.ok(prefixed.includes('window.__DSP_BASE__="/dsp"'));
+  assert.ok(prefixed.includes('<span class="demo-tag">内网对接</span>'));
+  assert.equal(prefixed.includes('href="/console/static/'), false, "不再有根路径静态引用");
 });

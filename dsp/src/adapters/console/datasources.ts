@@ -20,22 +20,22 @@ export async function intranetDatasources(ctx: DatasourcesCtx, count: Map<string
       const columns = await semantics.listColumns(table.id);
       tables.push({
         name: table.table,
-        comment: "",
+        comment: table.comment ?? "",
         columns: columns.map((column) => ({
           name: column.name,
           type: column.type ?? "string",
           ...(column.risk === undefined ? {} : { risk: column.risk }),
-          comment: "",
+          comment: column.comment ?? "",
         })),
       });
     }
     out.push({
       id,
-      name: `数据源 ${id}`,
+      name: info.name ?? `数据源 ${id}`,
       dialect: info.dialect,
       defaultRisk: info.defaultRisk ?? "secret",
       forceReview: info.forceReview === true,
-      description: "来自语义建模平台的精确目录",
+      description: info.description ?? "来自语义建模平台的精确目录",
       tables,
       serviceCount: count.get(id) ?? 0,
     });

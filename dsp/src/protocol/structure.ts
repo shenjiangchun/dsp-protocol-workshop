@@ -214,7 +214,7 @@ const REQUIRED_HINT: Readonly<Record<string, string>> = {
   code: "写 <code lang=\"javascript\" capabilities=\"compute\"><![CDATA[ … ]]></code>",
   request: "写 <request method=\"GET\" url=\"https://…\">…</request>",
   prompt: "写 <prompt><![CDATA[ 提示词 ]]></prompt>",
-  call: "写 <call id=\"被调协议的标识\" alias=\"稳定别名\"/>（或 version=\"版本号\"，二者选一个）",
+  call: "写 <call id=\"被调协议的标识\" alias=\"stable\"/>（跟随生效版本）或 <call id=\"被调协议的标识\" version=\"1\"/>（固定版本号，纯整数），二者必须且只能写一个",
 };
 /** 至多出现一次的正文元素 */ const SINGLETON_BODIES: readonly string[] = ["sql", "query", "expr", "code", "request", "auth", "body", "template", "sheets", "call", "prompt"];
 
@@ -294,7 +294,7 @@ export function checkStructure(doc: ProtocolDoc): Issue[] {
       const call: ProtocolCallDecl = step.body.call;
       const both = call.version !== undefined && call.alias !== undefined;
       if (both || (call.version === undefined && call.alias === undefined)) {
-        add(issues, "CALL_TARGET", both ? "<call> 同时写了 version 与 alias：固定版本与稳定别名只能选一个" : "<call> 既没有 version 也没有 alias：要指定固定版本或稳定别名", both ? "删掉 version 或 alias 中的一个" : '写 alias="稳定别名"，或 version="版本号"', at(step, call.path, call.line));
+        add(issues, "CALL_TARGET", both ? "<call> 同时写了 version 与 alias：固定版本与稳定别名只能选一个" : "<call> 既没有 version 也没有 alias：要指定固定版本或稳定别名", both ? '删掉 version 或 alias 中的一个：跟随生效版本写 alias="stable"；固定版本写 version="1"（纯整数，不带 v），例如 <call id="' + call.id + '" alias="stable"/>' : '写 alias="stable"（跟随生效版本），或写 version="1"（固定版本，纯整数不带 v），例如 <call id="' + call.id + '" alias="stable"/>', at(step, call.path, call.line));
       }
     }
   }

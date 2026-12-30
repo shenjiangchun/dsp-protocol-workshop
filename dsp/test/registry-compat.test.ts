@@ -50,9 +50,9 @@ describe("兼容性：入参", () => {
 
   test("默认值改变或被去掉：破坏性", () => {
     const changed = compare(baseline(), withInputs([makeParam("months", "integer", { defaultValue: "6", range: "1,24" }), makeParam("region", "enum", { required: true })]));
-    assert.deepEqual(changed.breaking, ["入参「months」的默认值由「12」改为「6」"]);
+    assert.deepEqual(changed.breaking, ["入参「months」的默认值由「12」改为「6」（不传 months 的调用方结果会变）"]);
     const removed = compare(baseline(), withInputs([makeParam("months", "integer", { range: "1,24" }), makeParam("region", "enum", { required: true })]));
-    assert.deepEqual(removed.breaking, ["入参「months」的默认值由「12」改为未设置"]);
+    assert.deepEqual(removed.breaking, ["入参「months」的默认值由「12」改为未设置（不传 months 的调用方结果会变）"]);
   });
 
   test("新版新增必填入参：破坏性；新增可选入参：兼容", () => {
@@ -103,7 +103,7 @@ describe("兼容性：入参", () => {
     assert.deepEqual(result.breaking, [
       "入参「months」的类型由 integer 改为 string",
       "入参「months」由可选改为必填",
-      "入参「months」的默认值由「12」改为未设置",
+      "入参「months」的默认值由「12」改为未设置（不传 months 的调用方结果会变）",
       "入参「region」在新版中被移除",
       "新版新增了必填入参「limit」",
     ]);

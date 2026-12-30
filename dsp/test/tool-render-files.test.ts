@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { BodyPlan, PlanStep } from "../src/protocol/plan.ts";
-import { DEFAULT_ARTIFACT_TTL_MS, renderFilesTool } from "../src/tools/render/files.ts";
+import { DEFAULT_ARTIFACT_TTL_MS, fileName, renderFilesTool } from "../src/tools/render/files.ts";
 import {
   FakeArtifactStore,
   FakeRenderPort,
@@ -340,4 +340,10 @@ describe("render 文件目标：产物", () => {
       assert.equal(e.path, "flow/step[@id='renderStep']");
     });
   });
+});
+
+test("产物文件名：步骤名与产物名相同时只留一段（report.report.xlsx → report.xlsx）", () => {
+  assert.equal(fileName("report", "report", "xlsx"), "report.xlsx");
+  assert.equal(fileName("export", "report", "xlsx"), "export.report.xlsx");
+  assert.equal(fileName("report", "out", "pdf"), "report.out.pdf");
 });

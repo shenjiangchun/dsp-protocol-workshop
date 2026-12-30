@@ -57,6 +57,8 @@ export interface Platform {
   readonly ports: PlatformPorts;
   /** 控制台会话：登录、当前用户、登出。本机是演示账号，内网是平台单点登录（都从 requests 认人）。 */
   readonly session: SessionPort;
+  /** 平台已知的账号显示名（账号标识 → 显示名）：内网对接层能从用户目录拿到时提供，服务负责人/创建人/操作人显示名用它。 */
+  readonly userNames?: ReadonlyMap<string, string>;
   /** 会话 Cookie 名（宿主契约 DSP_SESSION_COOKIE）；默认 dsp_session。 */
   readonly sessionCookie: string;
   /** 反向代理给的前缀（宿主契约 DSP_BASE_PATH）；空串表示整路径透传，不用前缀。 */

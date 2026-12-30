@@ -6,6 +6,7 @@
  * 把这类可疑之处提醒模型一次——它改了就用改后的，坚持原样就照收，不纠缠。
  * 每轮的原样回复、问题、耗时与 token 都留着，评测与页面说明都用得上。
  */
+import { DspError } from "../../../../core/errors.ts";
 import type { Issue } from "../../../../core/errors.ts";
 import type { CompleteResult } from "../../../../platform/ports.ts";
 import type { CompileResult } from "../../../../runtime-contract.ts";
@@ -18,7 +19,7 @@ export interface Turn {
 }
 
 /** 调一次模型。由调用方绑定系统提示词、token 上限与超时；测试里换成假的。onText/onThinking 在收到增量时回调（流式可见，决策 D155/D166）。 */
-export type Completer = (messages: Turn[], onText?: (delta: string) => void, onThinking?: (delta: string) => void) => Promise<CompleteResult>;
+export type Completer = (messages: Turn[], onText?: (delta: string) => void, onThinking?: (delta: string) => void, signal?: AbortSignal) => Promise<CompleteResult>;
 
 /** 生成过程的进度：页面流式可见（决策 D155/D166）。 */
 export type ProgressEvent =
@@ -149,13 +150,17 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
   const rounds: RoundRecord[] = [];
   let reminded = false;
   let reasked = false;
+  const cancelled = (): boolean => options.signal?.aborted === true;
   for (let round = 1; ; round++) {
+    if (cancelled()) throw new DspError({ code: "CONFLICT", message: "对话已被取消", hint: "需要的话重新发送" });
     progress?.({ kind: "stage", stage: "thinking", round });
     const result = await options.complete(
       messages,
       (delta) => progress?.({ kind: "text", text: delta }),
       (delta) => progress?.({ kind: "thinking", text: delta }),
+      options.signal,
     );
+    if (cancelled()) throw new DspError({ code: "CONFLICT", message: "对话已被取消", hint: "需要的话重新发送" });
     const parsed = parseReply(result.text);
     if (parsed.xml === undefined) {
       const current = record(round, result, parsed, { errors: NONE, warnings: NONE });

@@ -194,6 +194,8 @@ export async function createConsoleState(options: ConsoleOptions = {}): Promise<
       : createModelAgent({ client: platform.model.client, model: platform.model.model, style: platform.model.style })),
     // 内网上没有演示账号：页面从平台的单点登录进来
     users: intranet ? [] : usersOf(CONSOLE_ACCOUNTS),
+    // 显示名目录：内网对接层能提供时用它（服务作者/操作人显示中文名），本机用演示账号表
+    ...(platform.userNames !== undefined ? { userNames: platform.userNames } : {}),
     // 控制台会话与宿主契约：演示账号或平台单点登录（platform 层实现）；Cookie 名、前缀、反代信任都从对接层来
     session,
     cookieName: platform.sessionCookie,

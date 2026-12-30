@@ -50,7 +50,7 @@ export function createConsoleGateway(state: ConsoleState, options: ConsoleGatewa
       const authed: GatewayRequest = guard.caller === undefined ? request : { ...request, authCaller: guard.caller };
       if (path === "/console" || path.startsWith("/console/")) {
         if (path.startsWith("/console/api/") || path === "/console/api") return handleApi(state, authed);
-        if (path === "/console" || path === "/console/") return (await serveFront("/console/")) ?? page(500, "页面入口 index.html 不存在");
+        if (path === "/console" || path === "/console/") return (await serveFront("/console/", { basePath: base, mode: state.platform?.mode })) ?? page(500, "页面入口 index.html 不存在");
         if (path.startsWith("/console/static/")) return (await serveFront(path)) ?? page(404, `页面文件不存在：${path}`);
         return page(404, `路径不存在：${path}`);
       }

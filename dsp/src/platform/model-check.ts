@@ -38,9 +38,17 @@ async function probe(client: MessagesClient, item: Probe, configured: string): P
   return `${item.label} … 通（${seconds(result.elapsedMs)}，${usage}，stop=${result.stopReason || "?"}${served}）→「${reply}」`;
 }
 
-/** 只探一个模型、不切备用：带上备用模型去探，主模型挂了会被备用模型悄悄顶上，看不出主模型通不通。 */
+/** 只探一个模型、不切备用：带上备用模型去探，主模型挂了会被备用模型悄悄顶上，看不出主模型通不通。探活默认 60 秒；配置里给了超时按配置。 */
 const clientFor = (config: ModelConfig, model: string): MessagesClient =>
-  createMessagesClient({ baseUrl: config.baseUrl, apiKey: config.apiKey, model, protocol: config.protocol, timeoutMs: 60_000 });
+  createMessagesClient({
+    baseUrl: config.baseUrl,
+    apiKey: config.apiKey,
+    model,
+    protocol: config.protocol,
+    timeoutMs: config.timeoutMs ?? 60_000,
+    ...(config.connectTimeoutMs === undefined ? {} : { connectTimeoutMs: config.connectTimeoutMs }),
+    ...(config.idleTimeoutMs === undefined ? {} : { idleTimeoutMs: config.idleTimeoutMs }),
+  });
 
 async function main(): Promise<number> {
   let config: ModelConfig | undefined;
@@ -52,8 +60,8 @@ async function main(): Promise<number> {
   }
   if (config === undefined) {
     console.log("没有找到模型配置。两种配法任选其一：");
-    console.log("  1) 环境变量：DSP_LLM_BASE_URL、DSP_LLM_API_KEY、DSP_LLM_MODEL（可选：DSP_LLM_PROTOCOL 线路协议、DSP_LLM_FALLBACK_MODEL 备用模型）");
-    console.log("  2) 一份 yml：npm run model:check -- <路径>，或设 DSP_LLM_CONFIG=<路径>；读其中的 anthropic.base-url / api-key / model（可选：protocol、fallback-model）");
+    console.log("  1) 环境变量：DSP_LLM_BASE_URL、DSP_LLM_API_KEY、DSP_LLM_MODEL（可选：DSP_LLM_PROTOCOL 线路协议、DSP_LLM_FALLBACK_MODEL 备用模型、DSP_LLM_TIMEOUT / DSP_LLM_CONNECT_TIMEOUT / DSP_LLM_IDLE_TIMEOUT 三项超时）");
+    console.log("  2) 一份 yml：npm run model:check -- <路径>，或设 DSP_LLM_CONFIG=<路径>；读其中的 anthropic.base-url / api-key / model（可选：protocol、fallback-model、timeout、connect-timeout、idle-timeout）");
     return 2;
   }
   const protocol = config.protocol ?? "anthropic";
@@ -62,6 +70,12 @@ async function main(): Promise<number> {
   console.log(`  线路：${protocol}（${gatewayEndpoint(config.baseUrl, config.protocol)}）`);
   console.log(`  密钥：已读到（长度 ${config.apiKey.length}，不显示）`);
   console.log(`  模型：${config.model}${config.fallbackModel === undefined ? "" : `，备用 ${config.fallbackModel}`}`);
+  const timeoutNotes = [
+    config.timeoutMs === undefined ? undefined : `总时限 ${config.timeoutMs / 1000} 秒`,
+    config.connectTimeoutMs === undefined ? undefined : `连接 ${config.connectTimeoutMs / 1000} 秒`,
+    config.idleTimeoutMs === undefined ? undefined : `空闲 ${config.idleTimeoutMs / 1000} 秒`,
+  ].filter((item): item is string => item !== undefined);
+  if (timeoutNotes.length > 0) console.log(`  超时：${timeoutNotes.join("，")}`);
   const client = clientFor(config, config.model);
   const lines: string[] = [];
   for (const item of PROBES) {

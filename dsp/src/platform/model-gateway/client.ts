@@ -44,6 +44,8 @@ export function createMessagesClient(options: MessagesClientOptions): MessagesCl
   const doFetch = options.fetch ?? fetch;
   const version = options.version ?? "2023-06-01";
   const timeoutMs = options.timeoutMs ?? 180_000;
+  const connectTimeoutMs = options.connectTimeoutMs;
+  const idleTimeoutMs = options.idleTimeoutMs;
   const redact = (text: string): string => (options.apiKey === "" ? text : text.split(options.apiKey).join("***"));
 
   /** 抹掉错误文本里可能出现的密钥：网关的报错偶尔会回显请求头。 */
@@ -78,9 +80,25 @@ export function createMessagesClient(options: MessagesClientOptions): MessagesCl
   const attempt = async (model: string, req: CompleteRequest, started: number): Promise<CompleteResult> => {
     // 每次尝试各计一次时限：否则主模型超时之后备用模型一刻也等不到
     const timeout = AbortSignal.timeout(timeoutMs);
-    const signal = req.signal === undefined ? timeout : AbortSignal.any([timeout, req.signal]);
+    // 连接（等响应头）与流空闲两个可选的时限（决策 D180）：各自一个中止器，与总时限、调用方的取消并成一个 signal
+    const connectCtl = connectTimeoutMs === undefined ? undefined : new AbortController();
+    const idleCtl = idleTimeoutMs === undefined ? undefined : new AbortController();
+    const parts: AbortSignal[] = [timeout];
+    if (req.signal !== undefined) parts.push(req.signal);
+    if (connectCtl !== undefined) parts.push(connectCtl.signal);
+    if (idleCtl !== undefined) parts.push(idleCtl.signal);
+    const signal = parts.length === 1 ? timeout : AbortSignal.any(parts);
     const collector = new Collector(req.onText, redact, req.onThinking);
     let label = "连接模型网关失败";
+    let connectTimer: ReturnType<typeof setTimeout> | undefined;
+    let idleTimer: ReturnType<typeof setTimeout> | undefined;
+    // 流式读取每来一块数据就把空闲表重新拨一遍
+    const armIdle = (): void => {
+      if (idleCtl === undefined || idleTimeoutMs === undefined) return;
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => idleCtl.abort(), idleTimeoutMs);
+      idleTimer.unref();
+    };
     try {
       const body = wire.body({
         model,
@@ -90,10 +108,16 @@ export function createMessagesClient(options: MessagesClientOptions): MessagesCl
         temperature: req.temperature ?? 0.2,
         thinking: options.thinking === true || req.thinking === true,
       });
+      if (connectCtl !== undefined && connectTimeoutMs !== undefined) {
+        connectTimer = setTimeout(() => connectCtl.abort(), connectTimeoutMs);
+        connectTimer.unref();
+      }
       const response = await doFetch(endpoint, { method: "POST", headers: wire.headers(options.apiKey, version), body: JSON.stringify(body), signal });
+      if (connectTimer !== undefined) clearTimeout(connectTimer);
       if (!response.ok) throw await httpError(response);
       label = "读取模型输出失败";
       const type = response.headers.get("content-type") ?? "";
+      armIdle();
       if (type.includes("application/json") && !type.includes("event-stream")) {
         const text = await response.text();
         let value: unknown = undefined;
@@ -104,7 +128,7 @@ export function createMessagesClient(options: MessagesClientOptions): MessagesCl
         }
         wire.whole(collector, value);
       } else {
-        const sse = await readSse(response, (data) => wire.data(collector, data));
+        const sse = await readSse(response, (data) => wire.data(collector, data), armIdle);
         // 一行 data 都没有：这不是 SSE，多半是网关前面的负载均衡吐的 HTML 错误页
         if (sse.lines === 0 && sse.body.trim() !== "") {
           throw new ModelGatewayError("protocol", `模型网关的应答不是 SSE：${excerpt(sse.body, 200)}`);
@@ -115,6 +139,9 @@ export function createMessagesClient(options: MessagesClientOptions): MessagesCl
       const wrapped = wrap(error, label, signal);
       wrapped.emitted = collector.partial;
       throw wrapped;
+    } finally {
+      if (connectTimer !== undefined) clearTimeout(connectTimer);
+      if (idleTimer !== undefined) clearTimeout(idleTimer);
     }
   };
 

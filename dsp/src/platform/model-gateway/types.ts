@@ -28,8 +28,12 @@ export interface MessagesClientOptions {
   fallbackModel?: string;
   /** anthropic 线路的协议版本头，默认 2023-06-01；其余线路不用。 */
   version?: string;
-  /** 一次尝试从发出到收完的时限；切到备用模型那一段自己再计一次。 */
+  /** 一次尝试从发出到收完的时限；切到备用模型那一段自己再计一次。不给默认 180 秒。 */
   timeoutMs?: number;
+  /** 等模型网关响应头（连接）的时限（决策 D180）；不给不单独限制（受总时限约束）。 */
+  connectTimeoutMs?: number;
+  /** 流式读取时两次数据之间的最长空闲（决策 D180）；不给不单独限制（受总时限约束）。 */
+  idleTimeoutMs?: number;
   /** 默认的输出 token 上限。 */
   maxTokens?: number;
   /**

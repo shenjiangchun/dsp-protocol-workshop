@@ -149,8 +149,8 @@ export interface SseResult {
   body: string;
 }
 
-/** 逐行读 SSE，只看 data 行；event 行与注释行不看。 */
-export async function readSse(response: Response, onData: (data: string) => void): Promise<SseResult> {
+/** 逐行读 SSE，只看 data 行；event 行与注释行不看。onChunk 每收到一块数据调一次（客户端拿它重置流空闲时限，D180）。 */
+export async function readSse(response: Response, onData: (data: string) => void, onChunk?: () => void): Promise<SseResult> {
   if (response.body === null) throw new ModelGatewayError("protocol", "模型网关没有返回正文");
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -165,6 +165,7 @@ export async function readSse(response: Response, onData: (data: string) => void
   for (;;) {
     const chunk = await reader.read();
     if (chunk.done) break;
+    onChunk?.();
     const piece = decoder.decode(chunk.value, { stream: true });
     pending += piece;
     // 还没见到 data 行时把正文留着：万一整段都不是 SSE，要拿它说明原因

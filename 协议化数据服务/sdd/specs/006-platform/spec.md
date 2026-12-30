@@ -63,3 +63,12 @@
 
 - [x] 6.12.1 CookieAuthProvider 契约与两种装配（D179）
 - [x] 6.12.2 AUTH_ENV 白名单与选项解析（D179）
+
+## 6.13 模型网关超时配置（2026-12-30，D180）
+
+- 6.13.1 ModelConfig 三项超时：timeoutMs（总时限，默认 180 秒）、connectTimeoutMs（等响应头）、idleTimeoutMs（流空闲）；环境变量 DSP_LLM_TIMEOUT / DSP_LLM_CONNECT_TIMEOUT / DSP_LLM_IDLE_TIMEOUT 或 yml anthropic.timeout / connect-timeout / idle-timeout（认驼峰）。
+- 6.13.2 值写时长（30s、3m）或毫秒数，写错抛 ModelConfigError 指明哪一项；客户端每次尝试各自计时，流式每块数据重拨空闲表。
+
+## 6.14 任务
+
+- [x] 6.14.1 三项超时配置解析与客户端计时（D180）

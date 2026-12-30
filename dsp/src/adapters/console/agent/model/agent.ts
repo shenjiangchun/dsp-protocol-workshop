@@ -23,7 +23,7 @@ import { loadXml, previewOf } from "../../views.ts";
 import { diffXml } from "../diff.ts";
 import { carryTests, staleTests } from "../index.ts";
 import type { StaleTest } from "../index.ts";
-import { catalogText, externalText, MAX_HISTORY, retrievalText, servicesText, toolText, turnText } from "./context.ts";
+import { catalogText, datasourceIdsText, externalText, MAX_HISTORY, retrievalText, servicesText, toolText, turnText } from "./context.ts";
 import { describe, suggestFor } from "./describe.ts";
 import { ASKED, apiNotWanted, missingDelivery, missingExposure, unwantedExposure } from "./expose.ts";
 import { generate } from "./generate.ts";
@@ -260,13 +260,13 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     }
   };
 
-  /** 一版协议 → 页面视图：编译、预览、人话说明；是已有服务就再给出相对最新版本的改动。 */
-  const present = async (state: ConsoleState, xml: string, target: Target | undefined, outcome: Outcome, compiler?: Compiler): Promise<ConverseView> => {
+  /** 一版协议 → 页面视图：编译、预览、人话说明；是已有服务就再给出相对最新版本的改动。keep 是草稿里要接着带回去的字段（数据源范围，D181）。 */
+  const present = async (state: ConsoleState, xml: string, target: Target | undefined, outcome: Outcome, compiler?: Compiler, keep?: Pick<Draft, "datasourceIds">): Promise<ConverseView> => {
     const compiled = await (compiler ?? state.compiler).compile(xml);
     const doc = loadXml(xml).doc;
     return {
       reply: outcome.reply,
-      draft: { mods: {}, xml, history: outcome.history, ...(target === undefined ? {} : { serviceId: target.id }) },
+      draft: { mods: {}, xml, history: outcome.history, ...(target === undefined ? {} : { serviceId: target.id }), ...(keep?.datasourceIds === undefined ? {} : { datasourceIds: keep.datasourceIds }) },
       understood: outcome.understood,
       missed: outcome.missed,
       suggestions: suggestFor(doc),
@@ -298,7 +298,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
         understood: [],
         missed: [],
         history,
-      });
+      }, undefined, draft);
     }
 
     const current = draft.xml ?? target?.xml;
@@ -328,7 +328,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
       : `\n\n用户对上一轮澄清问题的回答：\n${Object.entries(draft.answers).map(([id, value]) => `- ${id}：${Array.isArray(value) ? value.join("、") : value}`).join("\n")}`;
     const request = turnText({
       // 环境信息：检索命中了用召回资产（替代全量清单）；没命中或不可用回退全量目录（决策 D161/D164/S10）
-      environment: [retrievalSection !== "" ? `${retrievalSection}\n\n${externalText(state.env)}` : (state.catalog === undefined ? catalogText(state.now(), state.env, range) : await state.catalog(state.now(), range)), toolText(state.env), await servicesText(state)].join("\n"),
+      environment: [retrievalSection !== "" ? `${retrievalSection}\n\n${datasourceIdsText(state.env, range)}\n\n${externalText(state.env)}` : (state.catalog === undefined ? catalogText(state.now(), state.env, range) : await state.catalog(state.now(), range)), toolText(state.env), await servicesText(state)].join("\n"),
       ...(current === undefined ? {} : { current: { xml: current, note } }),
       history,
       message: text + answersText + (forced ? "\n\n（此前已经澄清过 3 轮，这一轮必须直接给出完整协议；还没确认的地方写进 notDone。）" : ""),
@@ -480,7 +480,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
       sqlSteps: sqlSteps.filter((step) => step.body.kind === "sql" && step.body.query === undefined).length,
       reminded: generation.reminded,
     });
-    return present(state, xml, existing, { reply: lines.join("\n\n"), understood: done, missed: notDone, history: nextHistory }, scopedCompiler);
+    return present(state, xml, existing, { reply: lines.join("\n\n"), understood: done, missed: notDone, history: nextHistory }, scopedCompiler, draft);
   }
 
   return { info, converse };

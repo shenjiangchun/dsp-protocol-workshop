@@ -16,7 +16,8 @@
  *   DSP_TRUSTED_PROXIES=10.0.0.0/8,127.0.0.1  可信反向代理的来源清单（CIDR 逗号分隔）：只对清单里的来源采信转发头（X-Forwarded-Proto）
  *                                与放开 MCP 回环检查；设了它就不用 DSP_TRUST_PROXY（后者按信任内网私有段处理，仅作兼容保留）
  *   模型网关：DSP_LLM_CONFIG=<yml 路径>，或 DSP_LLM_BASE_URL / DSP_LLM_API_KEY / DSP_LLM_MODEL 三项；
- *            可选 DSP_LLM_PROTOCOL、DSP_LLM_FALLBACK_MODEL。读取规则在 model-gateway/config.ts
+ *            可选 DSP_LLM_PROTOCOL、DSP_LLM_FALLBACK_MODEL、DSP_LLM_TIMEOUT、DSP_LLM_CONNECT_TIMEOUT、DSP_LLM_IDLE_TIMEOUT。
+ *            读取规则在 model-gateway/config.ts
  *
  *   统一配置读取（决策 D157）：启动时按优先级拼一份环境——进程环境变量 > 平台配置中心 > 外层 .env.<DEPLOY_ENV> > 外层 .env > 代码默认值。
  *     DSP_ENV_FILE=<路径>         指定要读的 .env 文件（相对路径按启动目录解析）；默认读仓库根的 .env（dsp/ 的上一级）

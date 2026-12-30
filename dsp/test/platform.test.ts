@@ -38,7 +38,7 @@ test("环境变量清单：什么都不给时是本机模式，没有库、没�
   assert.equal(cli.platform.outbound, undefined);
   assert.equal(cli.dialogue, "direct");
   assert.equal(cli.historyDays, undefined);
-  assert.deepEqual(Object.keys(cli.platform.modelConfig?.env ?? {}), ["DSP_LLM_BASE_URL", "DSP_LLM_API_KEY", "DSP_LLM_MODEL", "DSP_LLM_PROTOCOL", "DSP_LLM_FALLBACK_MODEL", "DSP_LLM_SECRET_OK", "DSP_LLM_CONFIG"]);
+  assert.deepEqual(Object.keys(cli.platform.modelConfig?.env ?? {}), ["DSP_LLM_BASE_URL", "DSP_LLM_API_KEY", "DSP_LLM_MODEL", "DSP_LLM_PROTOCOL", "DSP_LLM_FALLBACK_MODEL", "DSP_LLM_SECRET_OK", "DSP_LLM_TIMEOUT", "DSP_LLM_CONNECT_TIMEOUT", "DSP_LLM_IDLE_TIMEOUT", "DSP_LLM_CONFIG"]);
   assert.equal(cli.platform.modelConfig?.env?.DSP_LLM_API_KEY, undefined, "没设的变量不带值");
 });
 

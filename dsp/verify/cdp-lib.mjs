@@ -234,8 +234,8 @@ export async function launch(options = {}) {
     },
     /** the conversation log, scrolled text included */
     log() { return evaluate(`[...document.querySelectorAll("[role=log]")].map((e) => e.innerText).join("\\n")`); },
-    /** 等智能体的回复不再变长；返回当时的对话记录。上限放宽到 420 秒：思考模式 + 网关慢时实测 257 秒，240 秒会提前判空。 */
-    async waitReply(limit = 420) {
+    /** 等智能体的回复不再变长；返回当时的对话记录。上限放宽到 600 秒：思考模式 + 网关慢时实测 426 秒，420 秒会提前判空（验收实例按 D180 把 DSP_LLM_TIMEOUT 配成 600s）。 */
+    async waitReply(limit = 600) {
       await sleep(1500);
       let last = "", stable = 0;
       for (let i = 0; i < limit; i += 1) {

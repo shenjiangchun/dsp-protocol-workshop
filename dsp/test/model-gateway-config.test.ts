@@ -102,3 +102,64 @@ describe("模型配置里的线路协议与备用模型", () => {
     assert.deepEqual(readScalars("anthropic:\n  fallbackModel: sonnet\n  fallback-model: haiku\n"), { "anthropic.fallbackModel": "sonnet", "anthropic.fallback-model": "haiku" });
   });
 });
+
+describe("模型配置里的三项超时（决策 D180）", () => {
+  it("环境变量：总时限、连接时限可写时长或毫秒数；没给的项不出现", () => {
+    const config = resolveModelConfig({
+      env: { ...FAKE, [MODEL_ENV.timeout]: "240s", [MODEL_ENV.connectTimeout]: "20s" },
+    });
+    assert.equal(config?.timeoutMs, 240_000);
+    assert.equal(config?.connectTimeoutMs, 20_000);
+    assert.equal(config?.idleTimeoutMs, undefined);
+    assert.ok(!("idleTimeoutMs" in (config ?? {})));
+    const millis = resolveModelConfig({ env: { ...FAKE, [MODEL_ENV.idleTimeout]: "90000" } });
+    assert.equal(millis?.idleTimeoutMs, 90_000);
+    assert.equal(millis?.timeoutMs, undefined);
+  });
+
+  it("环境变量写错了直接报错：指明是哪一项、怎么写字，不悄悄退回默认值", () => {
+    for (const bad of ["abc", "0", "-5", "10x"]) {
+      assert.throws(
+        () => resolveModelConfig({ env: { ...FAKE, [MODEL_ENV.timeout]: bad } }),
+        (error: unknown) =>
+          error instanceof ModelConfigError && error.message === `环境变量 DSP_LLM_TIMEOUT 不是合法的时长：${bad}（写 30s、3m 这样的时长，或毫秒数）`,
+        bad,
+      );
+      assert.throws(
+        () => resolveModelConfig({ env: { ...FAKE, [MODEL_ENV.connectTimeout]: bad } }),
+        (error: unknown) => error instanceof ModelConfigError && error.message.startsWith("环境变量 DSP_LLM_CONNECT_TIMEOUT 不是合法的时长："),
+        bad,
+      );
+      assert.throws(
+        () => resolveModelConfig({ env: { ...FAKE, [MODEL_ENV.idleTimeout]: bad } }),
+        (error: unknown) => error instanceof ModelConfigError && error.message.startsWith("环境变量 DSP_LLM_IDLE_TIMEOUT 不是合法的时长："),
+        bad,
+      );
+    }
+  });
+
+  it("yml：anthropic.timeout / connect-timeout / idle-timeout，也认驼峰的 connectTimeout 与 idleTimeout", () => {
+    withYml("t1.yml", ["anthropic:", "  base-url: http://127.0.0.1:9/v1", "  api-key: sk-fake", "  model: opus", "  timeout: 3m", "  connect-timeout: 15s", "  idle-timeout: 60000"], (file) => {
+      const config = resolveModelConfig({ env: {}, file });
+      assert.equal(config?.timeoutMs, 180_000);
+      assert.equal(config?.connectTimeoutMs, 15_000);
+      assert.equal(config?.idleTimeoutMs, 60_000);
+    });
+    withYml("t2.yml", ["spring:", "  ai:", "    anthropic:", "      base-url: http://127.0.0.1:9", "      api-key: sk-fake", "      model: haiku", "      timeout: 30s", "      connectTimeout: 5s", "      idleTimeout: 20s"], (file) => {
+      const config = resolveModelConfig({ env: {}, file });
+      assert.equal(config?.timeoutMs, 30_000);
+      assert.equal(config?.connectTimeoutMs, 5_000);
+      assert.equal(config?.idleTimeoutMs, 20_000);
+    });
+  });
+
+  it("yml 里的超时写错了同样报错，指明是哪一项", () => {
+    withYml("t3.yml", ["anthropic:", "  base-url: http://127.0.0.1:9/v1", "  api-key: sk-fake", "  model: opus", "  idle-timeout: forever"], (file) => {
+      assert.throws(
+        () => resolveModelConfig({ env: {}, file }),
+        (error: unknown) =>
+          error instanceof ModelConfigError && error.message === `「${file}」里的 anthropic.idle-timeout 不是合法的时长：forever（写 30s、3m 这样的时长，或毫秒数）`,
+      );
+    });
+  });
+});

@@ -11,7 +11,7 @@
 ```bash
 npm install            # 只装 typescript、@types/node 与 mysql2（接库才加载）
 npm run typecheck      # 服务端与页面两套 tsconfig，都是 tsc --noEmit
-npm test               # node --test "test/*.test.ts"，1919 项（接库才跑的 3 项没有 DSP_MYSQL_URL 时跳过）
+npm test               # node --test "test/*.test.ts"，2108 项（接库才跑的 3 项没有 DSP_MYSQL_URL 时跳过）
 npm run test:console   # 只跑控制台的接口与页面测试
 npm run test:mysql     # 接库的存储契约（要设 DSP_MYSQL_URL）
 npm run test:platform  # 对接层：装配入口的两种模式、内网桩、边界工具
@@ -44,7 +44,7 @@ DSP_LLM_STYLE=sql npm run demo -- ../application-local.yml   # 对照组：让�
   激活时带上看过那一版的内容哈希，草稿被别人重新保存就会被拦下。
 - 对外入口与运行期是同一套：数据接口在 `/v1/…`，MCP 在 `/mcp`（Streamable HTTP，无会话：`POST` 按 `Accept` 回 JSON 或 SSE，`GET` 是只发保活注释的事件流，`Host` 与 `Origin` 只接受本机回环），页面接口在 `/console/api/…`。
 - 本机演示也能接真东西（都是环境变量开关，见 `src/platform/config.ts` 的一览）：`DSP_MYSQL_URL` 把服务、版本、调用记录、审计与定时租约存进库（多个本机实例共用一份租约，同一次触发只执行一次）；`DSP_ARTIFACT_DIR` 让产物库落盘；`DSP_DIALOGUE=kernel` 让对话经 Keel 内核的命令账本（同一请求号重发拿回同一个结果、同一人串行、可取消，重启后运行中的命令标成中断、排队中的重新执行）。定时任务由真调度器按协议里的 cron 与时区到点触发。
-- 模型配置也可以走环境变量：`DSP_LLM_CONFIG`（配置文件路径），或 `DSP_LLM_BASE_URL`、`DSP_LLM_API_KEY`、`DSP_LLM_MODEL`。密钥只读进内存，不打印、不进日志与报告。线路协议默认是 Anthropic Messages，也可以配成 OpenAI Chat Completions 或 OpenAI Responses（`DSP_LLM_PROTOCOL`，或 yml 里的 `anthropic.protocol`，取值 `anthropic`、`openai-chat`、`openai-responses`）；还可以配一个备用模型（`DSP_LLM_FALLBACK_MODEL`，或 `anthropic.fallback-model`）：主模型遇到网络不通、超时、HTTP 429、5xx 时切过去，每次调用最多切一次，鉴权与请求错误的 4xx 不切。
+- 模型配置也可以走环境变量：`DSP_LLM_CONFIG`（配置文件路径），或 `DSP_LLM_BASE_URL`、`DSP_LLM_API_KEY`、`DSP_LLM_MODEL`。密钥只读进内存，不打印、不进日志与报告。线路协议默认是 Anthropic Messages，也可以配成 OpenAI Chat Completions 或 OpenAI Responses（`DSP_LLM_PROTOCOL`，或 yml 里的 `anthropic.protocol`，取值 `anthropic`、`openai-chat`、`openai-responses`）；还可以配一个备用模型（`DSP_LLM_FALLBACK_MODEL`，或 `anthropic.fallback-model`）：主模型遇到网络不通、超时、HTTP 429、5xx 时切过去，每次调用最多切一次，鉴权与请求错误的 4xx 不切。三项超时也能配（决策 D180）：一次尝试的总时限 `DSP_LLM_TIMEOUT` / `anthropic.timeout`（默认 180 秒）、等网关响应头的连接时限 `DSP_LLM_CONNECT_TIMEOUT` / `anthropic.connect-timeout`、流式读取两次数据间的空闲时限 `DSP_LLM_IDLE_TIMEOUT` / `anthropic.idle-timeout`；值写 `30s`、`3m` 这样的时长或毫秒数，写错直接报错指明是哪一项。
 
 **哪些是真的、哪些是替身：**
 
@@ -61,7 +61,7 @@ DSP_LLM_STYLE=sql npm run demo -- ../application-local.yml   # 对照组：让�
 | 文件入参、产物库 | **真的**：上传接口、本机解析器认 CSV/TSV/JSON/文本；产物库在内存或目录（`DSP_ARTIFACT_DIR`） |
 | 模型网关 | **真的**：三种线路、主备切换，对着真实网关验过连通 |
 
-本次交付前在本机做了几层验证，结论与证据都在 `verify/`：`node --test` 全量 2095 项（`npm run test:parts` 按七个部分分别计数；`verify/验证报告.md` 是已验证与未验证的清单）；`verify/http-check.mjs` 对刚启动的实例重放接口检查，`verify/http-check-extra.ts` 再补匿名、限流、文件交付与上传；`verify/load.ts` 压测，`verify/multi-node.ts` 两个真实进程共用一个库验证定时只执行一次，`verify/mcp-sdk-check.mjs` 用官方 `@modelcontextprotocol/sdk` 的客户端连 `/mcp`；浏览器走查 `verify/walkthrough-server.mts` 起服务（配一个按脚本回答的智能体替身，离线也能走到“相似服务提示”），无头 Edge 走 12 项（登录、列表、相似提示、下次触发、口径指纹、选文件、监控 30/90 天、手机宽度四个页面不横向滚动），报告在 `verify/walkthrough-report.txt`，截图在 `verify/shots/walk-v22/`。
+本次交付前在本机做了几层验证，结论与证据都在 `verify/`：`node --test` 全量 2108 项（`npm run test:parts` 按七个部分分别计数；`verify/验证报告.md` 是已验证与未验证的清单）；`verify/http-check.mjs` 对刚启动的实例重放接口检查，`verify/http-check-extra.ts` 再补匿名、限流、文件交付与上传；`verify/load.ts` 压测，`verify/multi-node.ts` 两个真实进程共用一个库验证定时只执行一次，`verify/mcp-sdk-check.mjs` 用官方 `@modelcontextprotocol/sdk` 的客户端连 `/mcp`；浏览器走查 `verify/walkthrough-server.mts` 起服务（配一个按脚本回答的智能体替身，离线也能走到“相似服务提示”），无头 Edge 走 12 项（登录、列表、相似提示、下次触发、口径指纹、选文件、监控 30/90 天、手机宽度四个页面不横向滚动），报告在 `verify/walkthrough-report.txt`，截图在 `verify/shots/walk-v22/`。
 
 交付前的整体验收是 `npm run verify:acceptance`（`verify/acceptance.mjs`）：对一个接了 MySQL、产物目录、内核账本与真实模型的实例，无头 Edge 以真实用户的操作方式把 13 节 138 项从头走一遍（登录与会话、服务列表、详情、定时、文件入参、用真实模型新建 37 项、升级回退禁用 17 项、第二人规则与权限、监控、接口直连、窄屏、页面健康），停实例再起一次之后核对数据、定时与下载链接都还在；`npm run verify:report -- --out <路径>` 把逐项结果整理成验收清单。
 

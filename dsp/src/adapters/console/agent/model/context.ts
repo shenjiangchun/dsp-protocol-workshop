@@ -81,6 +81,23 @@ export function externalText(env?: CheckEnv): string {
 }
 
 /**
+ * 检索命中替代全量目录时补上的一节（决策 D182）：模型要能看到 datasource 属性的合法取值——
+ * 检索结果只列命中的资产，不补这张清单，模型就会编出 ds3 这样的数据源 id。
+ * 只列范围内的数据源（决策 D162）；演示数据源有名字与描述就带上，没有就只写方言与默认密级。
+ */
+export function datasourceIdsText(env: CheckEnv, datasourceIds?: readonly string[]): string {
+  const allowed = datasourceIds === undefined ? undefined : new Set(datasourceIds);
+  const lines = ["### 数据源", "数据源标识（datasource 属性）只能用下面清单里的 id，不能用别的词（例如 gaussdb、mysql 这类词不是数据源标识，也不能自己编别的名字）："];
+  for (const [id, info] of env.datasources) {
+    if (allowed !== undefined && !allowed.has(id)) continue;
+    const known = CONSOLE_DATASOURCES.find((ds) => ds.id === id);
+    const name = known === undefined ? "" : `${known.name}，`;
+    lines.push(`- 数据源 ${id}（${name}方言 ${info.dialect}，默认密级：${RISK_NAME[info.defaultRisk ?? "secret"]}）${known === undefined ? "" : `：${known.description}`}`);
+  }
+  return lines.join("\n");
+}
+
+/**
  * 这个环境里对话能用的工具。查数四件套按环境给；render 只在环境配了渲染目标、http 只在登记了出站白名单、
  * script 只在沙箱通过隔离自检、llm 只在接了大模型时才教给模型；没列出的工具不要写。
  */

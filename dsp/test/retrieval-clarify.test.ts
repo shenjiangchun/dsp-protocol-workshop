@@ -1,7 +1,7 @@
 // 语义检索、数据源范围与结构化澄清的专项测试（决策 D161–D164，外网需求验收用例 1–6）。
 import assert from "node:assert/strict";
 import { after, describe, it } from "node:test";
-import { createConsoleState } from "../src/adapters/console/index.ts";
+import { createConsoleState, startConsole } from "../src/adapters/console/index.ts";
 import { createModelAgent } from "../src/adapters/console/agent/model/agent.ts";
 import { consoleRetrievalPort } from "../src/adapters/console/semantics.ts";
 import type { SemanticRetrievalPort } from "../src/platform/retrieval.ts";
@@ -119,5 +119,84 @@ describe("检索降级（S10）", () => {
     assert.match(view.reply, /语义检索不可用，已按全量目录生成/);
     const request = client.requests[0]?.messages[0]?.content ?? "";
     assert.match(request, /## 环境信息/, "回退到全量目录");
+  });
+});
+
+describe("检索命中补数据源标识（D182）", () => {
+  it("检索命中时环境里仍有一节数据源清单：合法取值只有清单里的 id，且只列范围内的", async () => {
+    const state = await createConsoleState({ history: false, now: FIXED_NOW });
+    const client = fakeClient([reply("做了。", REGION_XML)]);
+    const agent = createModelAgent({ client, model: "fake", style: "query" });
+    const view = await agent.converse(state, "各大区近 6 个月的客户销售汇总", { mods: {}, datasourceIds: ["dw_sales"] });
+    assert.ok(view.xml !== undefined);
+    const request = client.requests[0]?.messages[0]?.content ?? "";
+    assert.match(request, /### 语义检索命中的资产/, "这一轮走的是检索命中");
+    assert.match(request, /### 数据源\n数据源标识（datasource 属性）只能用下面清单里的 id/);
+    assert.match(request, /- 数据源 dw_sales（营销数仓，方言 hive，默认密级：内部）/);
+    assert.doesNotMatch(request, /ods_crm/, "范围外数据源不出现在清单里");
+  });
+
+  it("不给范围：清单列出全部数据源，模型看得见每一个合法 id", async () => {
+    const state = await createConsoleState({ history: false, now: FIXED_NOW });
+    const client = fakeClient([reply("做了。", REGION_XML)]);
+    const agent = createModelAgent({ client, model: "fake", style: "query" });
+    await agent.converse(state, "客户销售汇总", { mods: {} });
+    const request = client.requests[0]?.messages[0]?.content ?? "";
+    assert.match(request, /### 语义检索命中的资产/);
+    assert.match(request, /- 数据源 dw_sales（/);
+    assert.match(request, /- 数据源 ods_crm（/);
+  });
+});
+
+describe("澄清答案与数据源范围经 HTTP 往返（D181）", () => {
+  it("POST /console/api/agent/converse：answers、clarifyRounds、datasourceIds 都送到模型，返回草稿保范围", async () => {
+    const client = fakeClient([reply("按营销数仓来做。", REGION_XML), askReply]);
+    const handle = await startConsole({ port: 0, history: false, agent: createModelAgent({ client, model: "fake", style: "query" }) });
+    try {
+      const ask = (body: unknown): Promise<Response> =>
+        fetch(`${handle.url}/console/api/agent/converse`, {
+          method: "POST",
+          headers: { cookie: "dsp_session=alice-token", "content-type": "application/json" },
+          body: JSON.stringify(body),
+        });
+      // 上一轮澄清后用户发了答案：answers 与轮次到模型，数据源范围收口到 dw_sales
+      const first = (await (await ask({ message: "（按上面的回答继续）", draft: { mods: {}, answers: { q1: "dw_sales" }, clarifyRounds: 2, datasourceIds: ["dw_sales"] } })).json()) as {
+        status?: string; xml?: string; draft?: { datasourceIds?: string[] }; preview?: { issues?: { code: string }[] };
+      };
+      assert.ok(first.xml !== undefined, "回答后生成了协议");
+      assert.deepEqual(first.draft?.datasourceIds, ["dw_sales"], "返回的草稿保留数据源范围");
+      const request = client.requests[0]?.messages[0]?.content ?? "";
+      assert.match(request, /用户对上一轮澄清问题的回答/);
+      assert.match(request, /- q1：dw_sales/);
+      assert.doesNotMatch(request, /此前已经澄清过 3 轮/, "轮次是 2，还没到强制给协议的轮次");
+      assert.match(request, /- 数据源 dw_sales（/);
+      assert.doesNotMatch(request, /ods_crm/, "范围外的数据源不列给模型");
+      // 轮次到 3：强制这一轮直接给协议，不再进 need_input
+      const second = (await (await ask({ message: "再问一句", draft: { mods: {}, answers: { q1: "dw_sales" }, clarifyRounds: 3, datasourceIds: ["dw_sales"] } })).json()) as { status?: string };
+      assert.notEqual(second.status, "need_input");
+      assert.match(client.requests[1]?.messages[0]?.content ?? "", /此前已经澄清过 3 轮/);
+    } finally {
+      await handle.close();
+    }
+  });
+
+  it("need_input 的返回草稿：范围与澄清轮次带回页面，答案清空", async () => {
+    const client = fakeClient([askReply]);
+    const handle = await startConsole({ port: 0, history: false, agent: createModelAgent({ client, model: "fake", style: "query" }) });
+    try {
+      const response = await fetch(`${handle.url}/console/api/agent/converse`, {
+        method: "POST",
+        headers: { cookie: "dsp_session=alice-token", "content-type": "application/json" },
+        body: JSON.stringify({ message: "看下工单", draft: { mods: {}, datasourceIds: ["dw_sales"] } }),
+      });
+      const view = (await response.json()) as { status?: string; questions?: unknown[]; draft?: { datasourceIds?: string[]; clarifyRounds?: number; answers?: unknown } };
+      assert.equal(view.status, "need_input");
+      assert.ok((view.questions ?? []).length > 0);
+      assert.deepEqual(view.draft?.datasourceIds, ["dw_sales"], "need_input 也保留数据源范围");
+      assert.equal(view.draft?.clarifyRounds, 1, "澄清轮次加一");
+      assert.deepEqual(view.draft?.answers ?? {}, {}, "上一轮的答案已清空");
+    } finally {
+      await handle.close();
+    }
   });
 });

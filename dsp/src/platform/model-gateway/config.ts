@@ -1,11 +1,13 @@
 /**
  * 模型配置的来源：三项环境变量，或一份 Spring 风格的 yml（anthropic.base-url / api-key / model）。
- * 可选的线路协议与备用模型也在同一处：DSP_LLM_PROTOCOL / DSP_LLM_FALLBACK_MODEL，或 anthropic.protocol / fallback-model；
+ * 可选的线路协议、备用模型与三项超时也在同一处：DSP_LLM_PROTOCOL / DSP_LLM_FALLBACK_MODEL / DSP_LLM_TIMEOUT /
+ * DSP_LLM_CONNECT_TIMEOUT / DSP_LLM_IDLE_TIMEOUT，或 anthropic.protocol / fallback-model / timeout / connect-timeout / idle-timeout；
  * 配置走环境变量时就不读 yml，两处不混着用。
  *
  * 密钥只从这里读进内存：不落盘、不进日志，页面上只显示模型名与配置来源。
  */
 import { readFileSync } from "node:fs";
+import { parseDuration } from "../../protocol/model.ts";
 import { MODEL_PROTOCOLS } from "./types.ts";
 import type { ModelProtocol } from "./types.ts";
 
@@ -19,6 +21,12 @@ export interface ModelConfig {
   fallbackModel?: string;
   /** 线路登记为可承接秘密级数据（决策 D33）：秘密级协议里的大模型步骤只走这样的线路。 */
   secretsOk?: boolean;
+  /** 一次尝试的总时限（毫秒，决策 D180）：从发出到收完；不给默认 180 秒。 */
+  timeoutMs?: number;
+  /** 等模型网关响应头（连接）的时限（毫秒，决策 D180）；不给不单独限制（受总时限约束）。 */
+  connectTimeoutMs?: number;
+  /** 流式读取时两次数据之间的最长空闲（毫秒，决策 D180）；不给不单独限制（受总时限约束）。 */
+  idleTimeoutMs?: number;
   /** 配置来自哪里，只用于显示。 */
   source: string;
 }
@@ -40,6 +48,12 @@ export const MODEL_ENV = {
   fallbackModel: "DSP_LLM_FALLBACK_MODEL",
   /** 可选：线路登记为可承接秘密级数据（1 或 true）。 */
   secretsOk: "DSP_LLM_SECRET_OK",
+  /** 可选：一次尝试的总时限（30s、3m 这样的时长，或毫秒数）；默认 180s（决策 D180）。 */
+  timeout: "DSP_LLM_TIMEOUT",
+  /** 可选：等模型网关响应头（连接）的时限；不给不单独限制。 */
+  connectTimeout: "DSP_LLM_CONNECT_TIMEOUT",
+  /** 可选：流式读取时两次数据之间的最长空闲；不给不单独限制。 */
+  idleTimeout: "DSP_LLM_IDLE_TIMEOUT",
   /** 指向一份 yml；命令行给的路径优先于它。 */
   file: "DSP_LLM_CONFIG",
 } as const;
@@ -91,6 +105,23 @@ function optional(protocol: string | undefined, fallbackModel: string | undefine
   };
 }
 
+/** 一项超时（决策 D180）：写 30s、3m 这样的时长，或毫秒数；写错了抛 ModelConfigError，不悄悄退回默认值。 */
+function parseTimeout(raw: string | undefined, where: string): number | undefined {
+  if (raw === undefined) return undefined;
+  const ms = /^\d+$/.test(raw) ? Number(raw) : parseDuration(raw);
+  if (ms === undefined || ms <= 0) throw new ModelConfigError(`${where} 不是合法的时长：${raw}（写 30s、3m 这样的时长，或毫秒数）`);
+  return ms;
+}
+
+/** 三项超时拼成可选字段：没给的项不出现（与 optional 的惯例一致）。 */
+function timeoutsOf(timeoutMs: number | undefined, connectTimeoutMs: number | undefined, idleTimeoutMs: number | undefined): Pick<ModelConfig, "timeoutMs" | "connectTimeoutMs" | "idleTimeoutMs"> {
+  return {
+    ...(timeoutMs === undefined ? {} : { timeoutMs }),
+    ...(connectTimeoutMs === undefined ? {} : { connectTimeoutMs }),
+    ...(idleTimeoutMs === undefined ? {} : { idleTimeoutMs }),
+  };
+}
+
 /**
  * 找模型配置：三项环境变量齐全就用环境变量；否则读 yml 里的 anthropic.*（其次 spring.ai.anthropic.*）。
  * 两处都没有返回 undefined；文件给了但读不全时抛 ModelConfigError。
@@ -107,6 +138,11 @@ export function resolveModelConfig(input: ModelConfigInput = {}): ModelConfig | 
       apiKey,
       model,
       ...optional(text(env[MODEL_ENV.protocol]), text(env[MODEL_ENV.fallbackModel]), `环境变量 ${MODEL_ENV.protocol}`),
+      ...timeoutsOf(
+        parseTimeout(text(env[MODEL_ENV.timeout]), `环境变量 ${MODEL_ENV.timeout}`),
+        parseTimeout(text(env[MODEL_ENV.connectTimeout]), `环境变量 ${MODEL_ENV.connectTimeout}`),
+        parseTimeout(text(env[MODEL_ENV.idleTimeout]), `环境变量 ${MODEL_ENV.idleTimeout}`),
+      ),
       ...(secretsOk === undefined ? {} : { secretsOk: secretsOk === "1" || secretsOk === "true" }),
       source: "环境变量 DSP_LLM_BASE_URL / DSP_LLM_API_KEY / DSP_LLM_MODEL",
     };
@@ -126,11 +162,13 @@ export function resolveModelConfig(input: ModelConfigInput = {}): ModelConfig | 
   // 备用模型认 kebab-case（与 base-url 一个写法），也认 Spring 宽松绑定里的驼峰
   const fallbackModel = pick("fallback-model") ?? pick("fallbackModel");
   const secretFlag = pick("secrets-ok") ?? pick("secretsOk");
+  const timeout = (kebab: string, camel: string): number | undefined => parseTimeout(pick(kebab) ?? pick(camel), `「${file}」里的 anthropic.${kebab}`);
   return {
     baseUrl: url,
     apiKey: key,
     model: name,
     ...optional(pick("protocol"), fallbackModel, `「${file}」里的 anthropic.protocol`),
+    ...timeoutsOf(timeout("timeout", "timeout"), timeout("connect-timeout", "connectTimeout"), timeout("idle-timeout", "idleTimeout")),
     ...(secretFlag === undefined ? {} : { secretsOk: secretFlag === "1" || secretFlag === "true" }),
     source: file,
   };

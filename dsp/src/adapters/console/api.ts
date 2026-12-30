@@ -9,12 +9,13 @@ import type { Principal } from "../../core/types.ts";
 import { HEADERS, JSON_MEDIA, errorResponse, toDspError } from "../../gateway/types.ts";
 import type { GatewayRequest, GatewayResponse, StreamResponse } from "../../gateway/types.ts";
 import type { Actor } from "../../registry/types.ts";
-import type { Draft, HistoryEntry, McpCallView, Mods } from "./types.ts";
+import type { Draft, McpCallView, Mods } from "./types.ts";
 import type { ActionView, ConsoleUser, TryCallView } from "./types.ts";
 import { finish } from "./agent/index.ts";
 import type { FixedCase } from "./agent/index.ts";
 import { CONSOLE_DATASOURCES } from "./demodata.ts";
 import { intranetDatasources } from "./datasources.ts";
+import { parseDraft } from "./draft-parse.ts";
 import { auditRows, callRows, monitorView, rangeOf, serviceNames } from "./monitor.ts";
 import { callStats, listServices, serviceDetail } from "./services.ts";
 import { consoleUserOf, denyCrossSite, loginCookie, logoutCookie, secureCookie } from "./session.ts";
@@ -253,17 +254,10 @@ async function debug(ctx: Ctx): Promise<unknown> {
   return view;
 }
 
-const isHistoryEntry = (value: unknown): value is HistoryEntry => isRecord(value) && (value.role === "user" || value.role === "agent") && typeof value.text === "string";
-
 async function agentConverse(ctx: Ctx): Promise<unknown> {
   const message = str(ctx.body.message) ?? "";
-  const raw = isRecord(ctx.body.draft) ? (ctx.body.draft as Body) : undefined;
-  const draft: Draft = { mods: isRecord(raw?.mods) ? (raw.mods as Mods) : {} };
-  if (str(raw?.template) !== undefined) draft.template = str(raw?.template) as Draft["template"];
-  if (str(raw?.serviceId) !== undefined) draft.serviceId = str(raw?.serviceId);
-  // 模型版智能体用的两样：当前这版协议、最近几轮对话
-  if (str(raw?.xml) !== undefined) draft.xml = str(raw?.xml) as Draft["xml"];
-  if (Array.isArray(raw?.history)) draft.history = raw.history.filter(isHistoryEntry).map((entry) => ({ role: entry.role, text: entry.text }));
+  // 草稿解析（含数据源范围、澄清答案、澄清轮次，D181）收在 draft-parse.ts
+  const draft = parseDraft(ctx.body.draft);
   // 页面要流式进度（Accept: text/event-stream）：一路推 stage/text/artifact 事件，最后推 result（决策 D155）
   if ((ctx.req.headers.accept ?? "").includes("text/event-stream")) return { raw: streamConverse(ctx, message, draft) };
   // 经对话的执行方式（直接或内核账本）：请求号由页面给，重发时拿回同一个结果

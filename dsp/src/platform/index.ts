@@ -12,6 +12,7 @@
 import { DspError } from "../core/errors.ts";
 import { join } from "node:path";
 import { assembleModel } from "./model.ts";
+import { cookieAuthFromAuthenticator } from "./auth.ts";
 import { platformOptionsFromEnv } from "./config.ts";
 import type { DialogueMode, LlmStyle, PlatformCli, PlatformMode, PlatformOptions } from "./config.ts";
 import { createIntranetPlatform } from "./intranet/index.ts";
@@ -27,13 +28,15 @@ import { createKernelLedger } from "./kernel-store.ts";
 import type { Platform, PlatformPorts, StorageInfo } from "./types.ts";
 import type { ToolPorts } from "./ports.ts";
 
-export { PLATFORM_ENV, platformOptionsFromEnv } from "./config.ts";
+export { PLATFORM_ENV, AUTH_ENV, platformOptionsFromEnv } from "./config.ts";
 export { SSO_ENV, configWhitelist, defaultEnvFile, loadPlatformCli, parseEnvFile } from "./config.ts";
 export type { DialogueMode, LlmStyle, PlatformCli, PlatformMode, PlatformOptions, ConfigNote } from "./config.ts";
 export { configProviderFactories, registerConfigProvider } from "./config-provider.ts";
 export type { ConfigProvider, ConfigProviderFactory } from "./config-provider.ts";
 export type { SsoLoginResult, SsoProvider, SessionCallbackInput } from "./sso.ts";
 export { createIntranetSsoProvider, ssoDevLoginEnabled } from "./intranet/sso.ts";
+export type { AuthCheckInput, CookieAuthProvider } from "./auth.ts";
+export { cookieAuthFromAuthenticator } from "./auth.ts";
 export type { AgentCatalog, Platform, PlatformModel, PlatformPorts, StorageInfo } from "./types.ts";
 
 // 端口契约与两处“怎么出示令牌”的约定
@@ -137,10 +140,14 @@ async function createLocalPlatform(options: PlatformOptions): Promise<Platform> 
     ports,
     // 控制台会话：演示账号（按令牌认人、按账号名登录）；内网是单点登录实现
     session: base.session,
+    // 鉴权拦截器（决策 D179）：本机认演示令牌；登录跳转页链接与演示登录开关从选项来
+    cookieAuth: options.cookieAuth ?? cookieAuthFromAuthenticator(base.authenticator, "demo"),
     sessionCookie: cookieName,
     basePath: options.basePath ?? "",
     trustProxy: options.trustProxy ?? false,
     trustedProxies: options.trustedProxies ?? [],
+    ...(options.loginUrl === undefined ? {} : { loginUrl: options.loginUrl }),
+    ...(options.demoLogin === true ? { demoLogin: true } : {}),
     tools,
     ...(notify === undefined ? {} : { notify }),
     ...(outbound === undefined ? {} : { outbound }),

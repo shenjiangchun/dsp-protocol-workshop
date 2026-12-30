@@ -7,7 +7,7 @@ import type { Compiler } from "../../runtime-contract.ts";
 import type { Runtime } from "../runtime.ts";
 import type { Template } from "./agent/templates.ts";
 import type { CronScheduler } from "../cron-scheduler.ts";
-import type { AgentCatalog, Platform, SemanticRetrievalPort, SessionPort, SsoProvider } from "../../platform/index.ts";
+import type { AgentCatalog, CookieAuthProvider, Platform, SemanticRetrievalPort, SessionPort, SsoProvider } from "../../platform/index.ts";
 import type { ProgressEvent } from "./agent/model/generate.ts";
 import type { Principal } from "../../core/types.ts";
 import type { Dialogue } from "./dialogue.ts";
@@ -71,6 +71,12 @@ export interface ConsoleState {
   retrieval?: SemanticRetrievalPort;
   /** 单点登录提供方（决策 D165）：DSP 核心页面框架驱动它；内网注入真实实现。 */
   sso?: SsoProvider;
+  /** 鉴权拦截器用的 Cookie 校验提供方（决策 D179）：内网注入真实现，本机认演示令牌；没有时拦截器一律 401。 */
+  cookieAuth?: CookieAuthProvider;
+  /** 未登录时前端登录跳转页跳转的登录页链接（DSP_LOGIN_URL，决策 D179）；不给时走本机登录页。 */
+  loginUrl?: string;
+  /** 非内网演示登录开关（DSP_DEMO_LOGIN，决策 D179）：不跳登录页、不走鉴权拦截器，请求按演示管理员处理。 */
+  demoLogin?: boolean;
   /** 单点登录回调的 state → 回跳地址（内存保存，进程重启后清空）。 */
   ssoStates: Map<string, string>;
   /** 对话的执行方式：直接调用智能体，或经内核的命令账本（幂等、串行、可取消、重启标记中断）。 */

@@ -15,6 +15,7 @@ import type { GatewayRequest, GatewayResponse } from "../../gateway/types.ts";
 import type { Caller } from "../../core/types.ts";
 import type { GatewayOutput, StreamOut, StreamResponse } from "../../gateway/types.ts";
 import type { Runtime } from "../runtime.ts";
+import type { CookieAuthProvider } from "../../platform/auth.ts";
 
 /** 支持的 MCP 协议版本。 */
 export const PROTOCOL_VERSION = "2025-06-18";
@@ -29,6 +30,8 @@ export interface McpTransportOptions {
   trustProxy?: boolean;
   /** 可信反向代理的来源清单（宿主契约 DSP_TRUSTED_PROXIES）：对端地址在清单里时同样放开。 */
   trustedProxies?: readonly string[];
+  /** 鉴权拦截器用的 Cookie 校验提供方（决策 D179）：给了就用它认人（与其它接口同一个接口），不给走运行期的鉴权端口。 */
+  cookieAuth?: CookieAuthProvider;
 }
 
 type RpcId = number | string | null;
@@ -105,8 +108,10 @@ function eventStream(write: (out: StreamOut) => void): StreamResponse {
   return { status: 200, headers: { "Content-Type": "text/event-stream; charset=utf-8", "Cache-Control": "no-cache, no-transform" }, body: write };
 }
 
-/** 认出调用者：走运行期的鉴权端口，与接口调用同一个。 */
-async function callerOf(runtime: Runtime, req: GatewayRequest): Promise<Caller | null> {
+/** 认出调用者：给了 CookieAuthProvider（鉴权拦截器的同一个接口）就用它，否则走运行期的鉴权端口。 */
+async function callerOf(runtime: Runtime, req: GatewayRequest, options: McpTransportOptions): Promise<Caller | null> {
+  if (options.cookieAuth !== undefined) return options.cookieAuth.authenticate({ headers: req.headers, cookies: req.cookies });
+  if (req.authCaller !== undefined) return req.authCaller;
   return runtime.ports.auth.authenticate({ scheme: "sso", headers: req.headers, cookies: req.cookies });
 }
 
@@ -114,7 +119,7 @@ const unauthorized = (id: RpcId): GatewayResponse =>
   send(401, error(id, -32000, "未登录或凭据无效", { code: "AUTH", hint: "带 Cookie dsp_session=<令牌> 或 Authorization: Bearer <令牌>" }));
 
 /** 处理一次 JSON-RPC 请求（POST）。鉴权失败回 401，其余错误都放在 JSON-RPC 的 error 里；用哪种格式回应由 handleMcp 决定。 */
-async function handlePost(runtime: Runtime, req: GatewayRequest): Promise<GatewayResponse> {
+async function handlePost(runtime: Runtime, req: GatewayRequest, options: McpTransportOptions): Promise<GatewayResponse> {
   const body = req.body as RpcRequest;
   if (!isRecord(body) || Array.isArray(req.body)) return send(400, error(null, -32600, "Invalid Request：请求体必须是一个 JSON-RPC 2.0 对象（不支持批量）"));
   if (body.jsonrpc !== "2.0" || typeof body.method !== "string") return send(400, error(null, -32600, "Invalid Request：jsonrpc 必须是 2.0，method 必须是字符串"));
@@ -127,7 +132,7 @@ async function handlePost(runtime: Runtime, req: GatewayRequest): Promise<Gatewa
   if (notification && method.startsWith("notifications/")) return send(202);
 
   // 握手也要登录：initialize 虽然只回名称与能力，但按 Streamable HTTP 的惯例，鉴权在任何请求之前就绪
-  const caller = await callerOf(runtime, req);
+  const caller = await callerOf(runtime, req, options);
   if (caller === null) return unauthorized(id);
 
   if (method === "initialize") {
@@ -170,7 +175,7 @@ async function handlePost(runtime: Runtime, req: GatewayRequest): Promise<Gatewa
 async function openStream(runtime: Runtime, req: GatewayRequest, options: McpTransportOptions): Promise<GatewayOutput> {
   // 规范要求开事件流的 GET 必须带 Accept: text/event-stream；不带的按服务器不向它提供事件流处理
   if (!accepts(req.headers, "text/event-stream")) return send(405, error(null, -32600, "GET 打开事件流需要 Accept: text/event-stream"), { Allow: ALLOWED });
-  if ((await callerOf(runtime, req)) === null) return unauthorized(null);
+  if ((await callerOf(runtime, req, options)) === null) return unauthorized(null);
   const keepAliveMs = options.keepAliveMs ?? KEEP_ALIVE_MS;
   return eventStream((out) => {
     const signal = req.signal;
@@ -199,7 +204,7 @@ export async function handleMcp(runtime: Runtime, req: GatewayRequest, options: 
     return send(405, error(null, -32600, "MCP 入口只接受 POST 与 GET", { hint: "DELETE 用来关会话，这里没有会话" }), { Allow: ALLOWED });
   }
 
-  const response = await handlePost(runtime, req);
+  const response = await handlePost(runtime, req, options);
   // SSE 模式下 JSON-RPC 响应装进一个 message 事件，发完就关：无状态，后面没有可推的内容
   if (!accepts(req.headers, "text/event-stream") || response.status !== 200) return response;
   return eventStream((out) => {

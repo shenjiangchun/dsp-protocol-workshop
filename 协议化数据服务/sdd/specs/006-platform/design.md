@@ -81,3 +81,13 @@ const platform = await createPlatform({ mode, env, now, compile, users, mysqlUrl
 ## 完成情况（补充，2026-12-28 晚）
 
 `test/architecture.test.ts` 6 项（白名单含 `platform/session.ts`）、`test/platform.test.ts` 13 项、`test/integration-contract.test.ts` 22 项；全量 dsp 2022 项 0 失败；基线 329+11 双方向一致；宿主契约 13 项真实实例实测全过。内网侧另有 `SsoProvider` 与 `/console/api/sso/*` 三个入口（内网实现，随 sync 合并）。
+
+## 6.4 内网改动清单合入设计（2026-12-30，D178）
+
+config.ts 增 `INTRANET_ENV` 常量并把 `Object.values(INTRANET_ENV)` 并入 `configWhitelist()`；文件头注释同步为「PLATFORM_ENV + MODEL_ENV + SSO_ENV + INTRANET_ENV」。package.json 的 devDependencies 加 `"pg": "^8.23.1"` 与 `"@types/pg": "^8.23.1"`（package-lock 同步）。核心代码不静态 import pg（intranet/query.ts 动态 import）。
+
+## 6.5 鉴权拦截器与登录跳转设计（2026-12-30，D179）
+
+- `platform/auth.ts`（与 ports.ts 同级的新契约文件，架构测试白名单加 AUTH）：`AuthCheckInput`、`CookieAuthProvider`（authenticate → Caller | null）、`cookieAuthFromAuthenticator(authenticator, name)`。
+- config.ts：`AUTH_ENV = { loginUrl: "DSP_LOGIN_URL", demoLogin: "DSP_DEMO_LOGIN" }`；configWhitelist 加 Object.values(AUTH_ENV)；PlatformOptions 加 loginUrl/demoLogin/cookieAuth（含 CookieAuthProvider 的 import type）；platformOptionsFromEnv 解析 DSP_LOGIN_URL、DSP_DEMO_LOGIN（1/true/yes）。
+- Platform（types.ts）加 cookieAuth?/loginUrl?/demoLogin?；createLocalPlatform：`cookieAuth: options.cookieAuth ?? cookieAuthFromAuthenticator(base.authenticator, "demo")` + loginUrl/demoLogin；createIntranetPlatform：`cookieAuth: options.cookieAuth ?? cookieAuthFromAuthenticator(auth, "intranet-sso")` + loginUrl/demoLogin。

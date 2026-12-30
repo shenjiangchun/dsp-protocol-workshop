@@ -19,9 +19,15 @@ describe("汇总模板：同比键关联（决策 D177）", () => {
     assert.ok(!xml.includes("<win"), "模板里不应再有 <win>");
   });
 
+  test("日期筛选全部在 SQL：当期 range 用 last、同期用 offset 前推 12 期", () => {
+    assert.match(xml, /<range name="month" grain="month" last="\{\{ inputs\.months \}\}" format="month"\/>/);
+    assert.match(xml, /<range name="month" grain="month" last="\{\{ inputs\.months \}\}" offset="12" format="month"\/>/);
+    assert.ok(!xml.includes("<filter"), "formula 里不应再有日期筛选");
+  });
+
   test("去年同月折算成关联键，与当月按键配对", () => {
-    assert.match(xml, /derive name="pair_key"><!\[CDATA\[ dateFormat\(addMonths\(concat\(month, "-01"\), 12\), "YYYY-MM"\) \]\]><\/derive>/);
-    assert.match(xml, /join left="current" right="prior" on="region_code,pair_key" type="left" cardinality="many-to-one"/);
+    assert.match(xml, /derive name="pair_key"><!\[CDATA\[ dateFormat\(addMonths\(concat\(month, "-01"\), -12\), "YYYY-MM"\) \]\]><\/derive>/);
+    assert.match(xml, /join left="cur_keys" right="prior_keys" on="region_code,pair_key" type="left" cardinality="many-to-one"/);
   });
 
   test("目标表关联声明 many-to-one（决策 D176）", () => {

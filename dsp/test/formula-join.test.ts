@@ -353,7 +353,8 @@ describe("join: 协议的 cardinality 声明进计划（决策 D176）", () => {
 </protocol>`;
     const loaded = loadProtocol(xml);
     assert.deepEqual(loaded.errors, []);
-    const joinOp = loaded.doc?.flow[2];
+    assert.ok(loaded.doc !== undefined);
+    const joinOp = loaded.doc.flow[2];
     assert.ok(joinOp !== undefined && joinOp.kind === "step");
     const body = joinOp.body;
     assert.ok(body.kind === "formula");

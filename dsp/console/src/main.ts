@@ -6,6 +6,7 @@
  *   #/create                         新建服务（对话 → 调试 → 完成）
  *   #/monitor                        调用监控
  *   #/login                          登录
+ *   #/login-redirect                 登录跳转页：没有 Cookie 时跳到配置的登录页链接（DSP_LOGIN_URL）
  */
 import { drawChrome, drawUser } from "./chrome.ts";
 import { bailToLogin, isUnauthorized, loadSession, state, user } from "./state.ts";
@@ -13,6 +14,7 @@ import { button, stateBox } from "./ui.ts";
 import { renderService } from "./views/detail.ts";
 import { renderCreate } from "./views/create.ts";
 import { renderLogin } from "./views/login.ts";
+import { renderLoginRedirect } from "./views/login-redirect.ts";
 import { renderMonitor } from "./views/monitor.ts";
 import { renderServices } from "./views/services.ts";
 
@@ -32,6 +34,7 @@ const ROUTES: Readonly<Record<string, Route>> = {
   create: { title: "新建服务", nav: "create", run: renderCreate },
   monitor: { title: "调用监控", nav: "monitor", run: renderMonitor },
   login: { title: "登录", public: true, run: renderLogin },
+  "login-redirect": { title: "登录跳转", public: true, run: renderLoginRedirect },
 };
 
 function parseHash(): { segs: string[]; params: URLSearchParams } {

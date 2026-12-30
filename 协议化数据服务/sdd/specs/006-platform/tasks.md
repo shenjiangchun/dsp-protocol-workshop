@@ -22,3 +22,13 @@
 ## 完成情况
 
 完成于 2026-12-27。`test/architecture.test.ts` 6 项、`test/platform.test.ts` 13 项（3 项接库才跑）、`test/console-assembly.test.ts` 1 项、`test/registry.test.ts` 新增 2 项；内核 `test/extensions.test.ts` 12 项、MySQL 契约 15 项。全量 dsp 1919 项、内核 164 项通过；`npm run platform:check` 两个方向都通过；走查 12 项通过。验证记录见 `dsp/verify/验证报告.md` 第七节，决策见 `sdd/decisions.md` 的 D104–D118。
+
+## 内网改动清单合入（2026-12-30）
+
+- [x] 6.10.1 INTRANET_ENV 白名单（D178）
+- [x] 6.10.2 pg/@types/pg 依赖（D178）
+
+## 鉴权拦截器与登录跳转（2026-12-30）
+
+- [x] 6.12.1 CookieAuthProvider 契约与两种装配（D179）
+- [x] 6.12.2 AUTH_ENV 白名单与选项解析（D179）

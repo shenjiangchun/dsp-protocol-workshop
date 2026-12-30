@@ -5,6 +5,7 @@ import { startConsole } from "../src/adapters/console/index.ts";
 import type { ConsoleHandle } from "../src/adapters/console/index.ts";
 import type { ConsoleAgent } from "../src/adapters/console/state.ts";
 import type { SsoProvider } from "../src/platform/sso.ts";
+import type { CookieAuthProvider } from "../src/platform/auth.ts";
 
 interface Reply {
   status: number;
@@ -53,7 +54,7 @@ describe("控制台：页面接口、MCP 入口与静态页面", () => {
     assert.doesNotMatch(source, /import type|: string|interface /);
     assert.match(source, /addEventListener\("hashchange"/);
     const missing = await call("GET", "/console/static/../package.json", { raw: true });
-    assert.ok(missing.status === 404 || missing.status === 500, `越界路径不该返回 200，实际 ${missing.status}`);
+    assert.ok(missing.status === 404 || missing.status === 500 || missing.status === 401, `越界路径不该返回 200，实际 ${missing.status}`);
     const css = await call("GET", "/console/static/console.css", { raw: true });
     assert.equal(css.status, 200);
     assert.match(String(index.body), /rel="icon"[^>]*href="\/console\/static\/favicon\.svg"/, "页面声明了图标，浏览器不会再去要 favicon.ico 而拿到 404");
@@ -106,7 +107,7 @@ describe("控制台：页面接口、MCP 入口与静态页面", () => {
       dependents: { serviceId: string }[]; versions: { version: number; state: string; note?: string }[]; gate: { canActivate: boolean }; xml: string;
     };
     assert.equal(detail.version, 2);
-    assert.deepEqual(detail.steps.map((step) => [step.key, step.id, step.tool, step.layer]), [["1", "monthly", "sql", "datasource"], ["2", "current", "formula", "memory"], ["3", "prior", "formula", "memory"], ["4", "base", "formula", "memory"], ["5", "target", "sql", "datasource"], ["6", "summary", "formula", "memory"]]);
+    assert.deepEqual(detail.steps.map((step) => [step.key, step.id, step.tool, step.layer]), [["1", "current", "sql", "datasource"], ["2", "prior", "sql", "datasource"], ["3", "cur_keys", "formula", "memory"], ["4", "prior_keys", "formula", "memory"], ["5", "base", "formula", "memory"], ["6", "target", "sql", "datasource"], ["7", "summary", "formula", "memory"]]);
     assert.deepEqual(detail.inputs.map((input) => input.name), ["months", "region"]);
     assert.deepEqual(detail.tests.map((test) => test.name), ["default-inputs", "east-6-months"]);
     assert.deepEqual(detail.dependents.map((dep) => dep.serviceId), ["sales.region.brief"]);
@@ -501,6 +502,96 @@ describe("控制台：页面接口、MCP 入口与静态页面", () => {
       assert.match(out.headers.get("set-cookie") ?? "", /dsp_session=;.*Max-Age=0/);
     } finally {
       await handle.close();
+    }
+  });
+
+  it("内网联调登录（决策 D178）：提供方有 devLogin 时 session 暴露 devLogin=true；只开 devLogin、没配 SSO 时不报错也不空白", async () => {
+    // 只开平台测试登录（configured=false，devLogin 有实现）：登录页显示内网账号输入框
+    const devOnly: SsoProvider = {
+      name: "fake-intranet-dev",
+      isConfigured: () => false,
+      buildAuthorizeUrl: () => null,
+      buildLogoutUrl: () => null,
+      async authenticate() {
+        return null;
+      },
+      async devLogin(account) {
+        return account === "s00807290" ? { user: { id: "s00807290", roles: [], isAdmin: true }, token: `dev-${account}` } : null;
+      },
+    };
+    const h1 = await startConsole({ port: 0, history: false, sso: devOnly });
+    try {
+      const view = ((await (await fetch(`${h1.url}/console/api/session`)).json()) as { sso: { configured: boolean; login?: string; devLogin?: boolean } }).sso;
+      assert.equal(view.configured, false);
+      assert.equal(view.devLogin, true);
+      assert.equal("login" in view && view.login !== undefined, false);
+    } finally {
+      await h1.close();
+    }
+    // 配了 SSO 且有 devLogin：两个入口都在；页面登录走提供方的 devLogin 换令牌
+    const both: SsoProvider = {
+      ...devOnly,
+      isConfigured: () => true,
+      buildAuthorizeUrl: ({ returnTo, state }) => `https://w3.example/authorize?redirect=${returnTo}&state=${state}`,
+    };
+    const h2 = await startConsole({ port: 0, history: false, sso: both });
+    try {
+      const view = ((await (await fetch(`${h2.url}/console/api/session`)).json()) as { sso: { configured: boolean; login?: string; devLogin?: boolean } }).sso;
+      assert.equal(view.configured, true);
+      assert.equal(view.devLogin, true);
+      assert.match(view.login ?? "", /\/console\/api\/sso\/login$/);
+      const login = await fetch(`${h2.url}/console/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: "s00807290" }) });
+      assert.equal(login.status, 200);
+      assert.match(login.headers.get("set-cookie") ?? "", /dsp_session=dev-s00807290/);
+      const wrong = await fetch(`${h2.url}/console/api/login`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ userId: "nobody" }) });
+      assert.equal(wrong.status, 400);
+    } finally {
+      await h2.close();
+    }
+  });
+
+  it("鉴权拦截器与登录跳转（决策 D179）：登录页链接进 session；自定 CookieAuthProvider 按 Cookie 认人；演示登录开关整段跳过", async () => {
+    // 登录页链接（DSP_LOGIN_URL）在 session 的 sso 里暴露给前端登录跳转页
+    const h1 = await startConsole({ port: 0, history: false, platform: { loginUrl: "https://sso.example/login?back={back}" } });
+    try {
+      const view = ((await (await fetch(`${h1.url}/console/api/session`)).json()) as { sso: { loginUrl?: string } }).sso;
+      assert.equal(view.loginUrl, "https://sso.example/login?back={back}");
+      const anon = await fetch(`${h1.url}/console/api/services`);
+      assert.equal(anon.status, 401, "没带 Cookie 的受保护接口被拦截器拦下");
+    } finally {
+      await h1.close();
+    }
+
+    // 自定 CookieAuthProvider：按传入 Cookie 认人（内网实现同一个接口就能接上）
+    const provider: CookieAuthProvider = {
+      name: "test-sso",
+      async authenticate(input) {
+        return input.cookies["sso_ticket"] === "ok" ? { id: "u-9", roles: [], isAdmin: true, credentials: {} } : null;
+      },
+    };
+    const h2 = await startConsole({ port: 0, history: false, platform: { cookieAuth: provider } });
+    try {
+      const denied = await fetch(`${h2.url}/console/api/services`, { headers: { cookie: "sso_ticket=bad" } });
+      assert.equal(denied.status, 401);
+      const ok = await fetch(`${h2.url}/console/api/services`, { headers: { cookie: "sso_ticket=ok" } });
+      assert.equal(ok.status, 200);
+      assert.equal(((await ok.json()) as { services: unknown[] }).services.length, 5);
+    } finally {
+      await h2.close();
+    }
+
+    // 演示登录开关：不跳登录页、不走鉴权拦截器——不带 Cookie 也按演示管理员（alice）用
+    const h3 = await startConsole({ port: 0, history: false, platform: { demoLogin: true } });
+    try {
+      const session = (await (await fetch(`${h3.url}/console/api/session`)).json()) as { user: { id: string; isAdmin: boolean } | null };
+      assert.equal(session.user?.id, "alice");
+      assert.equal(session.user?.isAdmin, true);
+      assert.equal((await fetch(`${h3.url}/console/api/services`)).status, 200);
+      assert.equal((await fetch(`${h3.url}/v1/sales/region-summary?months=6`)).status, 200, "数据接口也不拦截");
+      const init = await fetch(`${h3.url}/mcp`, { method: "POST", headers: { "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "initialize", params: {} }) });
+      assert.equal(init.status, 200, "MCP 也不拦截");
+    } finally {
+      await h3.close();
     }
   });
 });

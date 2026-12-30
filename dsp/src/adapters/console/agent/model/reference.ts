@@ -239,10 +239,12 @@ export const QUERY_REFERENCE = `## sql 步骤：用 <query> 声明要什么，SQ
 - order by="列 desc, 列"、<take>{{ inputs.topN }}</take>：排序列只能是输出列。没有分组列时结果只有一行，不能写 order、take。
 - maxRows 是这一步的行数上限，明细类写 10000 或 2000。
 - 怎么分工：能在数据源算的（分组、聚合、名次、占比、取前 N）都放进 <query>；要比值、要关联别的表、要格式化，放到后面的 formula 步骤。
-- 同比这类要“往前多看一段”的：range 的 last 写 {{ inputs.months + 12 }}（多取 12 个月，不是 N 个月）。去年同月用键关联取，不用 lag 按行取（缺月会错位）：
-  当期步骤筛回近 N 个月并派生关联键（pair_key = month）；去年同期步骤筛前 12 个月，把月往后推 12 个月做关联键
-  （pair_key = dateFormat(addMonths(concat(month, "-01"), 12), "YYYY-MM")，并把销售额派生成 last_year_amt）；
+- 同比这类要“往前多看一段”的：不用 lag 按行取同期（缺月会错位），去年同月用键关联取。日期筛选全部写在 SQL：
+  当期窗口的 range 写 last="{{ inputs.months }}"；去年同期窗口用 offset 把同样的窗口往前推 12 期（last="{{ inputs.months }}" offset="12"）。
+  两边各拉一个 sql 步骤之后，formula 只做三件事：当期把月往前推 12 个月派生关联键
+  （pair_key = dateFormat(addMonths(concat(month, "-01"), -12), "YYYY-MM")）、同期把月直接当关联键并派生成 last_year_amt，
   再用 join on="region_code,pair_key" type="left" cardinality="many-to-one" 把两期按月配对。
+  原则：筛选与分组能放 SQL 的都放 SQL；formula 只做关联、比值、格式化这类内存里的简单操作。
 - 聚合的算式里不能引用另一个聚合列（avg_cost 写不成 cost_amt / activity_cnt）：这种比值放到 formula 的 derive 里算。
 - 要按比值排名或取前 N（例如按平均订单金额）：sql 步骤只做聚合、不排名；formula 里先 derive 比值，再
   <derive name="rnk" func="rank" orderBy="比值列 desc"/>，然后 <filter><![CDATA[ rnk <= inputs.topN ]]></filter>。名次要按比值排，不要按销售额排。

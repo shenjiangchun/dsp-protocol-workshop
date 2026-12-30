@@ -23,7 +23,8 @@
  *     DSP_ENV_FILE_REQUIRED=1     文件不存在时直接启动失败；默认不存在就跳过
  *     DSP_CONFIG_PROVIDER=<名>    配置中心扩展实现的标识（registerConfigProvider 登记的名字）；不配就不启用。
  *                                 配置中心不可用或没登记时按优先级回退，启动日志说明「已回退」，不打印任何值。
- *   只读白名单键：PLATFORM_ENV + 模型网关 MODEL_ENV + SSO_ENV + 上面三个文件开关；外层 .env 里其它项目的键一概不读。
+ *   只读白名单键：PLATFORM_ENV + 模型网关 MODEL_ENV + SSO_ENV + INTRANET_ENV（内网对接层自己的键）+ AUTH_ENV（登录跳转与演示登录）
+ *   + 上面三个文件开关；外层 .env 里其它项目的键一概不读。
  *
  * 密钥与数据库口令只读进内存：不落盘、不打印、不进基线文件。
  */
@@ -34,6 +35,7 @@ import type { FakeUsers } from "./local/memory-ports.ts";
 import type { PlanCompiler } from "./mysql/registry-store.ts";
 import type { FallbackInfo } from "./ports.ts";
 import { configProviderFactories } from "./config-provider.ts";
+import type { CookieAuthProvider } from "./auth.ts";
 
 /** 装配方式：local 是本机的假实现，intranet 是内网对接上的实现。 */
 export type PlatformMode = "local" | "intranet";
@@ -70,9 +72,33 @@ export const SSO_ENV = {
   devLogin: "DSP_SSO_DEV_LOGIN",
 } as const;
 
-/** 允许从外层 .env / 配置中心读进来的键：平台键 + 模型网关键 + SSO 键。白名单外的键一概不读。 */
+/** 内网对接层自己的配置键（语义平台、数据源解密、SSO Cookie 细节）：只由 intranet/ 读取，这里负责放行（决策 D178）。 */
+export const INTRANET_ENV = {
+  semanticBaseUrl: "DSP_SEMANTIC_BASE_URL",
+  semanticMysqlUrl: "DSP_SEMANTIC_MYSQL_URL",
+  semanticApiKey: "DSP_SEMANTIC_API_KEY",
+  semanticTablePrefix: "DSP_SEMANTIC_TABLE_PREFIX",
+  datasourceAesKey: "DSP_DATASOURCE_AES_KEY",
+  ssoCookies: "DSP_SSO_COOKIES",
+  ssoTokenParam: "DSP_SSO_TOKEN_PARAM",
+  ssoUserinfoPath: "DSP_SSO_USERINFO_PATH",
+  ssoLoginPath: "DSP_SSO_LOGIN_PATH",
+  ssoProvider: "DSP_SSO_PROVIDER",
+  ssoBaseUrl: "DSP_SSO_BASE_URL",
+  ssoClientId: "DSP_SSO_CLIENT_ID",
+  ssoClientSecret: "DSP_SSO_CLIENT_SECRET",
+  ssoRedirectUri: "DSP_SSO_REDIRECT_URI",
+} as const;
+
+/** 登录跳转与演示登录（决策 D179）：未登录时前端登录跳转页跳转的登录页链接；非内网演示登录开关（跳过登录跳转与鉴权拦截器）。 */
+export const AUTH_ENV = {
+  loginUrl: "DSP_LOGIN_URL",
+  demoLogin: "DSP_DEMO_LOGIN",
+} as const;
+
+/** 允许从外层 .env / 配置中心读进来的键：平台键 + 模型网关键 + SSO 键 + 内网对接层的键 + 登录跳转/演示登录键。白名单外的键一概不读。 */
 export function configWhitelist(): readonly string[] {
-  return [...Object.values(PLATFORM_ENV), ...Object.values(MODEL_ENV), ...Object.values(SSO_ENV)];
+  return [...Object.values(PLATFORM_ENV), ...Object.values(MODEL_ENV), ...Object.values(SSO_ENV), ...Object.values(INTRANET_ENV), ...Object.values(AUTH_ENV)];
 }
 
 /**
@@ -109,6 +135,12 @@ export interface PlatformOptions {
   trustProxy?: boolean;
   /** 可信反向代理的来源清单（宿主契约 DSP_TRUSTED_PROXIES）：IP 或 CIDR；只对这些来源采信转发头。 */
   trustedProxies?: string[];
+  /** 未登录时前端登录跳转页要跳的登录页链接（决策 D179，DSP_LOGIN_URL）：可含 {back} 占位符，换成回跳地址的 URL 编码。 */
+  loginUrl?: string;
+  /** 非内网演示登录开关（决策 D179，DSP_DEMO_LOGIN）：不跳登录页、不走鉴权拦截器，请求按演示管理员处理。 */
+  demoLogin?: boolean;
+  /** 鉴权拦截器用的 Cookie 校验提供方（决策 D179）：内网 overlay 可以直接注入；不给时本机用演示令牌、内网用入站鉴权的实现。 */
+  cookieAuth?: CookieAuthProvider;
   /** 真的切到备用模型时回调：只有失败种类、状态码与模型名。 */
   onModelFallback?: (info: FallbackInfo) => void;
 }
@@ -178,6 +210,11 @@ export function platformOptionsFromEnv(env: NodeJS.ProcessEnv): PlatformCli {  c
   if (platform.trustProxy === true && platform.trustedProxies === undefined) {
     platform.trustedProxies = ["127.0.0.0/8", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16"];
   }
+  // 登录跳转页链接与演示登录开关（决策 D179）
+  const loginUrl = text(env[AUTH_ENV.loginUrl]);
+  if (loginUrl !== undefined) platform.loginUrl = loginUrl;
+  const demoLogin = (text(env[AUTH_ENV.demoLogin]) ?? "").toLowerCase();
+  if (demoLogin !== "") platform.demoLogin = ["1", "true", "yes"].includes(demoLogin);
   const historyDays = positive(text(env[PLATFORM_ENV.historyDays]), PLATFORM_ENV.historyDays);
   return {
     platform,

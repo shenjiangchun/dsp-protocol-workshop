@@ -219,9 +219,9 @@ async function S3(b) {
   });
 
   await tab(b, "步骤");
-  await R.check(sec, "S3-09", "页签「步骤」：按协议顺序列出步骤，能看正文", "6 步（决策 D177 的同比键关联）：monthly、target（sql，数据源层，dw_sales）、current/prior/base/summary（formula，内存层）；点「看正文」展开 SQL 正文", async () => {
+  await R.check(sec, "S3-09", "页签「步骤」：按协议顺序列出步骤，能看正文", "7 步（决策 D177 的同比键关联，日期筛选在 SQL）：current、prior、target（sql，数据源层，dw_sales）、cur_keys/prior_keys/base/summary（formula，内存层）；点「看正文」展开 SQL 正文", async () => {
     const p = norm(await b.in(".tab-panel"));
-    const r = hasAll(p, ["执行步骤", "6 步 · 按协议里的顺序", "monthly", "sql", "数据源层", "datasource=dw_sales", "current", "prior", "base", "target", "summary", "formula", "内存层", "依赖：monthly", "依赖：current、prior"]);
+    const r = hasAll(p, ["执行步骤", "7 步 · 按协议里的顺序", "current", "prior", "sql", "数据源层", "datasource=dw_sales", "cur_keys", "prior_keys", "base", "target", "summary", "formula", "内存层", "依赖：current", "依赖：prior", "依赖：cur_keys、prior_keys"]);
     await b.tap({ tag: "button", text: "看正文", exact: true, index: 0 });
     await sleep(300);
     const code = await b.evaluate(`[...document.querySelectorAll(".tab-panel pre.step-code")].filter((e) => !e.hidden).map((e) => e.innerText).join("\\n")`);
@@ -261,7 +261,10 @@ async function S3(b) {
     await reload();
     return { ok: r.ok && allFailed, detail: `${cut(p.match(/\d+ 条（含被嵌套.{0,40}/)?.[0] ?? "", 80)}；近 7 天选「失败」→ ${rows.length} 条（${kinds}）${r.ok ? "" : `；缺 ${r.miss.join("、")}`}` };
   }, "23-detail-calls.png");
-  await R.check(sec, "S3-13", "调用记录的「详情」弹层", "成功的那条：有每一步的运行信息与嵌套调用一栏；被拒的那条：写明错误码与没有执行步骤", async () => {
+  await R.check(sec, "S3-13", "调用记录的「详情」弹层", "成功的那条：有每一步的运行信息与嵌套调用一栏；被拒的那条：写明错误码，没执行的步骤标「跳过」或「没有执行步骤」", async () => {
+    // 决策 D179 起未登录的调用被鉴权拦截器挡在网关之前，不再落调用记录；被拒的记录取近 7 天里按状态筛出的失败记录（合成历史的入参不合法、超过限流）
+    await b.choose({ sel: 'select[aria-label="时间范围"]' }, "近 7 天");
+    await reload();
     const openAt = async (predicate) => {
       const rows = await rowsOf(b);
       const at = rows.findIndex(predicate);
@@ -276,15 +279,21 @@ async function S3(b) {
       return { d, closed: await b.evaluate(`document.querySelector("#modal-root [role=dialog]") === null`) };
     };
     const okRow = await openAt((row) => /成功/.test(row[3] ?? "") && !rowText(row).includes("由「"));
-    const badRow = await openAt((row) => /未登录|失败|超过限流/.test(row[3] ?? ""));
-    const r1 = okRow ? hasAll(okRow.d, ["调用详情", "运行号", "monthly", "target", "summary", "这次调用触发的嵌套调用"]) : { ok: false, miss: ["没有成功的记录"] };
-    const r2 = badRow ? hasAll(badRow.d, ["调用详情", "错误码", "没有执行步骤"]) : { ok: false, miss: ["没有被拒的记录"] };
-    return { ok: r1.ok && r2.ok && okRow?.closed === true && badRow?.closed === true, detail: `成功的那条 ${r1.ok ? "有步骤明细" : "缺 " + r1.miss.join("、")}：${cut(okRow?.d ?? "", 300)}\n被拒的那条 ${r2.ok ? "有错误码" : "缺 " + r2.miss.join("、")}：${cut(badRow?.d ?? "", 300)}` };
+    await b.choose({ sel: 'select[aria-label="按状态过滤"]' }, "失败");
+    await reload();
+    const badRow = await openAt(() => true);
+    await b.choose({ sel: 'select[aria-label="按状态过滤"]' }, "全部状态");
+    await reload();
+    const r1 = okRow ? hasAll(okRow.d, ["调用详情", "运行号", "current", "prior", "cur_keys", "prior_keys", "base", "target", "summary", "这次调用触发的嵌套调用"]) : { ok: false, miss: ["没有成功的记录"] };
+    const r2 = badRow ? hasAll(badRow.d, ["调用详情", "错误码"]) : { ok: false, miss: ["没有被拒的记录"] };
+    // 被拒的记录：入参校验阶段就结束的没有步骤（或步骤标「跳过」）——两种写法都算对
+    const notRun = badRow !== undefined && (/没有执行步骤/.test(badRow.d) || /跳过/.test(badRow.d));
+    return { ok: r1.ok && r2.ok && notRun && okRow?.closed === true && badRow?.closed === true, detail: `成功的那条 ${r1.ok ? "有步骤明细" : "缺 " + r1.miss.join("、")}：${cut(okRow?.d ?? "", 300)}\n被拒的那条 ${r2.ok ? "有错误码" : "缺 " + r2.miss.join("、")}：${cut(badRow?.d ?? "", 300)}` };
   }, "23b-detail-call-detail.png");
   await tab(b, "调试与试调用");
   const d1 = await runDebug(b);
-  await R.check(sec, "S3-14", "调试（默认入参）", "运行成功：6 个步骤（同比键关联）、2 次查库、带一条同源关联告警；items 4 行", async () => {
-    const r = hasAll(d1, ["运行成功：6 个步骤，2 次查库", "成功", "行 ×", "同一数据源", "内存里关联"]);
+  await R.check(sec, "S3-14", "调试（默认入参）", "运行成功：7 个步骤（日期筛选在 SQL）、3 次查库、带一条同源关联告警；items 4 行", async () => {
+    const r = hasAll(d1, ["运行成功：7 个步骤，3 次查库", "成功", "行 ×", "同一数据源", "内存里关联"]);
     const rows = grab(d1, /(\d+) 行 × \d+ 列/);
     return { ok: r.ok && rows === "4", detail: `${cut(d1.match(/运行成功：[^\n]*/)?.[0] ?? "", 100)}；${rows ?? "?"} 行${r.ok ? "" : `；缺 ${r.miss.join("、")}`}` };
   }, "24-detail-debug.png");

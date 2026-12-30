@@ -10,6 +10,7 @@ import type { ArtifactStore, Authenticator, CachePort, JobStore, LlmPort, Messag
 import type { SemanticRetrievalPort } from "./retrieval.ts";
 import type { SsoProvider } from "./sso.ts";
 import type { SessionPort } from "./session.ts";
+import type { CookieAuthProvider } from "./auth.ts";
 import type { OutboundAllowlist } from "./local/http-client.ts";
 import type { KernelLedger } from "./kernel-store.ts";
 import type { LlmStyle, PlatformMode } from "./config.ts";
@@ -92,6 +93,12 @@ export interface Platform {
   readonly retrieval?: SemanticRetrievalPort;
   /** 单点登录提供方（决策 D165）：DSP 核心页面框架驱动它；内网注入华为 W3 的真实实现，本机是不配好的桩。 */
   readonly sso?: SsoProvider;
+  /** 鉴权拦截器用的 Cookie 校验提供方（决策 D179）：内网注入真实现，本机认演示令牌；不给时拦截器一律 401。 */
+  readonly cookieAuth?: CookieAuthProvider;
+  /** 未登录时前端登录跳转页跳转的登录页链接（DSP_LOGIN_URL，决策 D179）。 */
+  readonly loginUrl?: string;
+  /** 非内网演示登录开关（DSP_DEMO_LOGIN，决策 D179）：不跳登录页、不走鉴权拦截器，请求按演示管理员处理。 */
+  readonly demoLogin?: boolean;
   /** 对话内核（Keel）命令账本的库：地址、表名后缀、连接与建表；没接库就没有（账本在内存里）。 */
   readonly kernelStore?: KernelLedger;
   /** 多节点的定时租约；单进程的内存租约由装配层自己建。 */

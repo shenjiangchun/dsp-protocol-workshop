@@ -26,6 +26,8 @@ export interface GatewayRequest {
   /** POST 的 JSON 请求体。 */
   body?: unknown;
   signal?: AbortSignal;
+  /** 鉴权拦截器认出的调用者（决策 D179）：给了下游直接复用，不再重复调鉴权端口；没有时下游自己调。 */
+  authCaller?: Caller;
 }
 
 export interface GatewayResponse {

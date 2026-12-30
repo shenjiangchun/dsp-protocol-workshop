@@ -100,10 +100,19 @@ export async function agentFlows(b, R, api, ctx) {
   const promptA = "各大区近 12 个月的销售汇总和目标达成率，按销售额从高到低排，结果缓存 5 分钟，只要 HTTP 接口";
   let started = Date.now();
   await b.say(promptA);
+  let xmlA = await b.xml();
+  // 首轮对话偶发超过 240 秒等待上限（网关冷启动 + 思考模式，run21 S6-N1 实测）：没有草稿、回复还是欢迎语时重发一次——网关已热，重发很快
+  if (!xmlA.includes("<protocol")) {
+    const reply0 = await lastReply();
+    if (reply0 === "" || /描述你要的数据服务/.test(reply0)) {
+      await R.note(sec, "S6-N1-retry", `首轮超时重发：${promptA}`, reply0);
+      await b.say(promptA);
+      xmlA = await b.xml();
+    }
+  }
   const secsA = Math.round((Date.now() - started) / 1000);
   const replyA = await lastReply();
   await R.note(sec, "S6-N1", `模型回复（${secsA} 秒）：${promptA}`, replyA);
-  const xmlA = await b.xml();
   await R.note(sec, "S6-N2", "模型写出的协议 A", xmlA);
   const exA = exposures(xmlA);
   const routeA = exA.api[0];
@@ -419,9 +428,10 @@ export async function agentFlows(b, R, api, ctx) {
   await R.note(sec, "S6-N11", `模型回复（${secsE} 秒）：${promptE}`, replyE);
   await R.note(sec, "S6-N12", "模型写出的协议 E", xmlE);
   const exE = exposures(xmlE);
-  await R.check(sec, "S6-24", "定时类需求", "编译通过；有 <schedule>，cron 是每分钟；有 <api>", async () => {
+  await R.check(sec, "S6-24", "定时类需求", "编译通过；有 <schedule>，cron 是每分钟（* * * * * 或 */1 * * * *）；有 <api>", async () => {
     const m = norm(await meta());
-    const ok = m.includes("编译通过") && exE.schedule.length === 1 && /\* \* \* \* \*/.test(exE.schedule[0]) && exE.api.length >= 1;
+    const everyMinute = /cron="(\* \* \* \* \*|\*\/1 \* \* \* \*)"/.test(exE.schedule[0] ?? "");
+    const ok = m.includes("编译通过") && exE.schedule.length === 1 && everyMinute && exE.api.length >= 1;
     return { ok, detail: `${m}；schedule ${cut(exE.schedule.join(" "), 200)}；api ${JSON.stringify(exE.api)}` };
   });
   const dbgE = await runDebug();

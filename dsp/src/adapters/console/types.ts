@@ -35,8 +35,8 @@ export interface SessionView {
   notice: string;
   /** 现在装配的是哪一个对话智能体（离线规则版，还是接了模型网关的模型版）。 */
   agent: AgentInfo;
-  /** 单点登录（决策 D165）：configured 时登录页显示 SSO 按钮，login 是发起跳转的路径。 */
-  sso?: { configured: boolean; login?: string };
+  /** 单点登录（决策 D165）：configured 时登录页显示 SSO 按钮，login 是发起跳转的路径；devLogin 为真时显示内网账号输入框（平台测试登录）；loginUrl 是未登录时前端登录跳转页要跳的登录页链接（决策 D179）。 */
+  sso?: { configured: boolean; login?: string; devLogin?: boolean; loginUrl?: string };
 }
 
 export interface IssueView {

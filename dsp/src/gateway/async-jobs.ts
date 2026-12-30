@@ -79,7 +79,7 @@ export async function jobStatusOf(gateway: AsyncJobsGateway, req: GatewayRequest
   if (job === undefined) {
     throw new DspError({ code: "NOT_FOUND", message: `任务不存在：${jobId}`, hint: "检查任务号，或重新发起调用" });
   }
-  const caller = await gateway.options.auth.authenticate({ scheme: "sso", headers: req.headers, cookies: req.cookies });
+  const caller = req.authCaller ?? (await gateway.options.auth.authenticate({ scheme: "sso", headers: req.headers, cookies: req.cookies }));
   if (caller === null) {
     throw new DspError({ code: "AUTH", message: "未登录或登录已失效", hint: "先完成单点登录，再带上登录 Cookie 或 Authorization: Bearer 令牌" });
   }

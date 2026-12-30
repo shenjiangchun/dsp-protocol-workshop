@@ -69,29 +69,40 @@ const regionSummary: Template = {
     const months = mods.monthsDefault ?? 12;
     const range = mods.monthsRange ?? "1,24";
     const sort = sortOf(mods, { field: "amount", desc: true });
-    // 同比不用 lag 按行取同期（数据缺月会错位，决策 D177）：去年同月折算成关联键，与当月按键配对
-    const monthly = `    <step id="monthly" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s">
+    // 同比不用 lag 按行取同期（数据缺月会错位，决策 D177）：日期筛选全部在 SQL（range 的 offset 把同样的窗口往前推 12 期），
+    // formula 只做派生关联键、join 与分组聚合。
+    const regionCmp = region ? `          <cmp name="region_code" op="eq" value="{{ inputs.region }}" when="inputs.region"/>\n` : "";
+    const monthly = `    <step id="current" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s">
       <query>
         <from table="dws_sales_region_monthly"/>
         <dim name="region_code"/>
         <dim name="month"/>
         <agg func="sum" name="sales_amt"/>
         <where>
-          <range name="month" grain="month" last="{{ inputs.months + 12 }}" format="month"/>
-${region ? `          <cmp name="region_code" op="eq" value="{{ inputs.region }}" when="inputs.region"/>\n` : ""}        </where>
+          <range name="month" grain="month" last="{{ inputs.months }}" format="month"/>
+${regionCmp}        </where>
       </query>
     </step>
-    <step id="current" tool="formula" from="monthly">
-      <filter><![CDATA[ month >= dateFormat(periodStart("month", inputs.months), "YYYY-MM") ]]></filter>
-      <derive name="pair_key"><![CDATA[ month ]]></derive>
+    <step id="prior" tool="sql" datasource="dw_sales" maxRows="10000" timeout="30s">
+      <query>
+        <from table="dws_sales_region_monthly"/>
+        <dim name="region_code"/>
+        <dim name="month"/>
+        <agg func="sum" name="sales_amt"/>
+        <where>
+          <range name="month" grain="month" last="{{ inputs.months }}" offset="12" format="month"/>
+${regionCmp}        </where>
+      </query>
     </step>
-    <step id="prior" tool="formula" from="monthly">
-      <filter><![CDATA[ month >= dateFormat(periodStart("month", inputs.months + 12), "YYYY-MM") && month < dateFormat(periodStart("month", inputs.months), "YYYY-MM") ]]></filter>
-      <derive name="pair_key"><![CDATA[ dateFormat(addMonths(concat(month, "-01"), 12), "YYYY-MM") ]]></derive>
+    <step id="cur_keys" tool="formula" from="current">
+      <derive name="pair_key"><![CDATA[ dateFormat(addMonths(concat(month, "-01"), -12), "YYYY-MM") ]]></derive>
+    </step>
+    <step id="prior_keys" tool="formula" from="prior">
+      <derive name="pair_key"><![CDATA[ month ]]></derive>
       <derive name="last_year_amt"><![CDATA[ sales_amt ]]></derive>
     </step>
-    <step id="base" tool="formula" from="current,prior">
-      <join left="current" right="prior" on="region_code,pair_key" type="left" cardinality="many-to-one"/>
+    <step id="base" tool="formula" from="cur_keys,prior_keys">
+      <join left="cur_keys" right="prior_keys" on="region_code,pair_key" type="left" cardinality="many-to-one"/>
     </step>
 `;
     const summary = attainment

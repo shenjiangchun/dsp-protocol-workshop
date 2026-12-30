@@ -42,3 +42,24 @@
 ### 6. 内核的扩展要显式加载、验过签名才登记
 
 验收条件：扩展是加载计划里的一项，声明带来的工具与失败规则；形状不合契约、与固定的签名不符、工具重名都拒绝；门禁的能力集与交给 SDK 的工具定义看到的是同一张表。
+
+## 6.9 内网改动清单合入（2026-12-30，D178）
+
+- 6.9.1 统一配置白名单增加 INTRANET_ENV：DSP_SEMANTIC_BASE_URL、DSP_SEMANTIC_MYSQL_URL、DSP_SEMANTIC_API_KEY、DSP_SEMANTIC_TABLE_PREFIX、DSP_DATASOURCE_AES_KEY、DSP_SSO_COOKIES、DSP_SSO_TOKEN_PARAM、DSP_SSO_USERINFO_PATH、DSP_SSO_LOGIN_PATH、DSP_SSO_PROVIDER、DSP_SSO_BASE_URL、DSP_SSO_CLIENT_ID、DSP_SSO_CLIENT_SECRET、DSP_SSO_REDIRECT_URI（只由 intranet/ 读取）。
+- 6.9.2 devDependencies 增加 pg 与 @types/pg（内网 opengauss/postgres 只读查询用；核心不静态引用）。
+
+## 6.10 任务
+
+- [x] 6.10.1 INTRANET_ENV 白名单（D178）
+- [x] 6.10.2 pg/@types/pg 依赖（D178）
+
+## 6.11 鉴权拦截器与登录跳转的对接契约（2026-12-30，D179）
+
+- 6.11.1 `platform/auth.ts` 的 CookieAuthProvider 是 Cookie 校验的内网对接接口（实现它或实现入站鉴权端口后用 cookieAuthFromAuthenticator 包一层）。
+- 6.11.2 配置白名单增加 AUTH_ENV：DSP_LOGIN_URL、DSP_DEMO_LOGIN。
+- 6.11.3 PlatformOptions / Platform 增加 loginUrl、demoLogin、cookieAuth。
+
+## 6.12 任务
+
+- [x] 6.12.1 CookieAuthProvider 契约与两种装配（D179）
+- [x] 6.12.2 AUTH_ENV 白名单与选项解析（D179）

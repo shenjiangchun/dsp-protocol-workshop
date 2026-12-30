@@ -49,11 +49,13 @@ const EXTENSIONS: Readonly<Record<string, string>> = {
 };
 
 export async function acceptUpload(input: UploadInput): Promise<GatewayResponse> {
-  let caller;
-  try {
-    caller = await input.auth.authenticate({ scheme: "sso", headers: input.req.headers, cookies: input.req.cookies });
-  } catch (err) {
-    throw new DspError({ code: "AUTH", message: "鉴权服务不可用", hint: "稍后重试" }, { cause: err });
+  let caller = input.req.authCaller ?? null;
+  if (caller === null) {
+    try {
+      caller = await input.auth.authenticate({ scheme: "sso", headers: input.req.headers, cookies: input.req.cookies });
+    } catch (err) {
+      throw new DspError({ code: "AUTH", message: "鉴权服务不可用", hint: "稍后重试" }, { cause: err });
+    }
   }
   if (caller === null) throw new DspError({ code: "AUTH", message: "未登录或登录已失效", hint: "上传前先完成登录（与调用接口相同的 Cookie 或令牌）" });
   const content = input.req.body;

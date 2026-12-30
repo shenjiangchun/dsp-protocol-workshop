@@ -20,7 +20,7 @@ import type { CheckEnv } from "../../protocol/rules.ts";
 import type { DefinitionFingerprints } from "../../protocol/caliber.ts";
 import type { Effect } from "../../protocol/model.ts";
 import { createNullScheduler, createPlatform } from "../../platform/index.ts";
-import type { LlmPort, Platform, PlatformOptions, StorageInfo } from "../../platform/index.ts";
+import type { LlmPort, Platform, PlatformOptions, SessionPort, StorageInfo } from "../../platform/index.ts";
 import { FILES_PREFIX } from "../../gateway/types.ts";
 import { CONSOLE_DATASOURCES, consoleEnv, consoleEnumValues, createConsoleToolPorts } from "./demodata.ts";
 import { consoleRetrievalPort, consoleSemanticsPort } from "./semantics.ts";
@@ -139,6 +139,18 @@ export async function createConsoleState(options: ConsoleOptions = {}): Promise<
   // 枚举入参的取值：对接层给了用它的（内网由语义平台的维度给）；本机演示用演示维度，枚举入参照样校验取值。内网没对接上时只校验格式
   const enumValues = platform.enumValues ?? (intranet ? undefined : consoleEnumValues());
   const { registryStore, monitorStore, cache, rateLimiter, auth, artifacts } = platform.ports;
+  // 非内网演示登录开关（决策 D179）：不跳登录页、不走鉴权拦截器——没带 Cookie 的请求按演示管理员（alice）处理；
+  // 带了有效登录 Cookie 时照旧认 Cookie 上的人（演示账号还能切）
+  const demoLogin = platform.demoLogin === true;
+  const demoAccount = usersOf(CONSOLE_ACCOUNTS).find((entry) => entry.isAdmin) ?? { id: "alice", name: "李敏", title: "", isAdmin: true, roles: [] };
+  const demoCaller = { id: demoAccount.id, roles: [...demoAccount.roles], isAdmin: demoAccount.isAdmin, credentials: {} };
+  const demoUser = { id: demoAccount.id, name: demoAccount.name, roles: [...demoAccount.roles], isAdmin: demoAccount.isAdmin };
+  const session: SessionPort = demoLogin
+    ? { ...platform.session, currentUser: async (input) => (await platform.session.currentUser(input)) ?? demoUser }
+    : platform.session;
+  const authPort = demoLogin
+    ? { authenticate: async (input: { scheme: string; headers: Record<string, string>; cookies: Record<string, string> }) => (await auth.authenticate(input)) ?? demoCaller }
+    : auth;
   // 真调度器要在运行期之前建好（运行期的注册表往它的端口里登记任务），而对账又要读运行期：两头都用闭包接
   let runtime: Runtime;
   const scheduler = options.timing === undefined ? undefined : createCronScheduler({
@@ -154,7 +166,7 @@ export async function createConsoleState(options: ConsoleOptions = {}): Promise<
       monitorStore,
       cache,
       rateLimiter,
-      auth,
+      auth: authPort,
       artifacts,
       jobStore: platform.ports.jobStore,
       scheduler: scheduler ?? platform.ports.scheduler ?? createNullScheduler(),
@@ -183,11 +195,15 @@ export async function createConsoleState(options: ConsoleOptions = {}): Promise<
     // 内网上没有演示账号：页面从平台的单点登录进来
     users: intranet ? [] : usersOf(CONSOLE_ACCOUNTS),
     // 控制台会话与宿主契约：演示账号或平台单点登录（platform 层实现）；Cookie 名、前缀、反代信任都从对接层来
-    session: platform.session,
+    session,
     cookieName: platform.sessionCookie,
     basePath: platform.basePath,
     trustProxy: platform.trustProxy,
     trustedProxies: platform.trustedProxies,
+    // 鉴权拦截器（决策 D179）：Cookie 校验提供方、登录跳转页链接、演示登录开关
+    cookieAuth: platform.cookieAuth,
+    ...(platform.loginUrl === undefined ? {} : { loginUrl: platform.loginUrl }),
+    ...(demoLogin ? { demoLogin: true } : {}),
     templates: new Map(),
     conversations: [],
     // 单点登录（决策 D165）：提供方与回调 state 表；内网注入真实实现后页面框架直接可用

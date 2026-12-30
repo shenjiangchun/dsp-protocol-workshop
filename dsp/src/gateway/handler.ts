@@ -277,6 +277,8 @@ export class Gateway {
   private async authenticate(req: GatewayRequest, route: ApiRoute): Promise<Caller> {
     const scheme = route.expose.auth;
     if (scheme === "sso") {
+      // 鉴权拦截器已经认过人（决策 D179）：直接复用，不再重复调鉴权端口
+      if (req.authCaller !== undefined) { this.checkScopes(req.authCaller, route.expose.scopes); return req.authCaller; }
       let caller: Caller | null;
       try {
         caller = await this.options.auth.authenticate({ scheme: "sso", headers: req.headers, cookies: req.cookies });
@@ -463,11 +465,13 @@ export class Gateway {
     }
     const started = this.now();
     const runId = this.newRunId();
-    let caller: Caller | null;
-    try {
-      caller = await this.options.auth.authenticate({ scheme: "sso", headers: req.headers, cookies: req.cookies });
-    } catch (err) {
-      throw new DspError({ code: "AUTH", message: "鉴权服务不可用", hint: "稍后重试" }, { cause: err });
+    let caller: Caller | null = req.authCaller ?? null;
+    if (caller === null) {
+      try {
+        caller = await this.options.auth.authenticate({ scheme: "sso", headers: req.headers, cookies: req.cookies });
+      } catch (err) {
+        throw new DspError({ code: "AUTH", message: "鉴权服务不可用", hint: "稍后重试" }, { cause: err });
+      }
     }
     if (caller === null) throw new DspError({ code: "AUTH", message: "未登录或登录已失效", hint: "下载前先完成单点登录" });
     const owned = this.fileRegistry.lookup(handle, this.now());

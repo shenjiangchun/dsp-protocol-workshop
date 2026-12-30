@@ -28,7 +28,7 @@ function payloadOf(req: GatewayRequest): Record<string, unknown> {
 
 export async function handleEvent(gateway: EventsGateway, req: GatewayRequest, topic: string): Promise<GatewayResponse> {
   // 事件入口与接口同一个鉴权口径：生产上由平台网关在投递前验签（决策 D139 的 HMAC 签名），这里再认一次身份。
-  const caller = await gateway.options.auth.authenticate({ scheme: "sso", headers: req.headers, cookies: req.cookies });
+  const caller = req.authCaller ?? (await gateway.options.auth.authenticate({ scheme: "sso", headers: req.headers, cookies: req.cookies }));
   if (caller === null) {
     throw new DspError({ code: "AUTH", message: "未登录或登录已失效", hint: "事件投递方也要带登录信息（平台网关注入）" });
   }

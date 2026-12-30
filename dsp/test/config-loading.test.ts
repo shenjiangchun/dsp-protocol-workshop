@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { SSO_ENV, loadPlatformCli, parseEnvFile } from "../src/platform/config.ts";
+import { AUTH_ENV, INTRANET_ENV, SSO_ENV, configWhitelist, loadPlatformCli, parseEnvFile } from "../src/platform/config.ts";
 import { PLATFORM_ENV } from "../src/platform/config.ts";
 import { configProviderFactories, registerConfigProvider } from "../src/platform/config-provider.ts";
 import type { ConfigProvider } from "../src/platform/config-provider.ts";
@@ -67,6 +67,34 @@ describe("统一配置读取（决策 D157）", () => {
       assert.ok(note.sources.includes(".env.uat"));
       assert.ok(note.sources.includes("外层 .env"));
       assert.equal(cli.platform.mode, "local");
+    } finally {
+      cleanup(dir);
+    }
+  });
+
+    it("内网对接层的配置键进白名单（决策 D178）：DSP_SEMANTIC_* 与 SSO 细节键能从外层 .env 进装配环境", async () => {
+    const dir = tmp();
+    try {
+      write(dir, ".env", "DSP_SEMANTIC_BASE_URL=https://semantic.example\nDSP_DATASOURCE_AES_KEY=k123\nDSP_SSO_COOKIES=hwsso_login,token_login\n");
+      const { cli } = await loadPlatformCli({ [PLATFORM_ENV.envFile]: join(dir, ".env") });
+      const env = cli.platform.env ?? {};
+      assert.equal(env[INTRANET_ENV.semanticBaseUrl], "https://semantic.example");
+      assert.equal(env[INTRANET_ENV.datasourceAesKey], "k123");
+      assert.equal(env[INTRANET_ENV.ssoCookies], "hwsso_login,token_login");
+      for (const key of Object.values(INTRANET_ENV)) assert.ok(configWhitelist().includes(key), `${key} 应在白名单里`);
+    } finally {
+      cleanup(dir);
+    }
+  });
+
+  it("登录跳转与演示登录键（决策 D179）：DSP_LOGIN_URL / DSP_DEMO_LOGIN 进白名单并解析进装配选项", async () => {
+    const dir = tmp();
+    try {
+      write(dir, ".env", "DSP_LOGIN_URL=https://sso.example/login?back={back}\nDSP_DEMO_LOGIN=1\n");
+      const { cli } = await loadPlatformCli({ [PLATFORM_ENV.envFile]: join(dir, ".env") });
+      assert.equal(cli.platform.loginUrl, "https://sso.example/login?back={back}");
+      assert.equal(cli.platform.demoLogin, true);
+      for (const key of Object.values(AUTH_ENV)) assert.ok(configWhitelist().includes(key), `${key} 应在白名单里`);
     } finally {
       cleanup(dir);
     }

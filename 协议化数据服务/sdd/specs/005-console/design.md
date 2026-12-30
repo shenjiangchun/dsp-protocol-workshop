@@ -107,4 +107,16 @@ src/adapters/start.ts   命令行入口（npm run demo）
 
 ## 5.16 评审整改第二弹设计（2026-12-30，D175/D177）
 
-`xml/canonical.ts` 的 canonicalXml：parseXml 后走节点树，纯空白文本节点丢弃、其余文本与属性值原样（属性顺序保守保留）；agent 的 sameProtocol 优先用它，解析失败退回整篇折叠。diff.ts 的 foldCode 按引号状态折叠：引号外的连续空白折成一个空格，引号内原样。汇总模板拆成 monthly/current/prior/base/summary 五步：current 与 prior 各自派生 pair_key（current 用 month，prior 用 dateFormat(addMonths(concat(month, "-01"), 12), "YYYY-MM")），base 按 region_code+pair_key 左连（many-to-one）——数据完整时与 lag 数值等价，缺月时不会错位。
+`xml/canonical.ts` 的 canonicalXml：parseXml 后走节点树，纯空白文本节点丢弃、其余文本与属性值原样（属性顺序保守保留）；agent 的 sameProtocol 优先用它，解析失败退回整篇折叠。diff.ts 的 foldCode 按引号状态折叠：引号外的连续空白折成一个空格，引号内原样。汇总模板拆成 current/prior（sql，日期筛选全在 SQL：当期 last=N，同期 last=N offset=12）/cur_keys/prior_keys/base/target/summary 七步：cur_keys 把月前推 12 个月派生 pair_key（dateFormat(addMonths(concat(month, "-01"), -12), "YYYY-MM")），prior_keys 把月直接当 pair_key 并派生成 last_year_amt，base 按 region_code+pair_key 左连（many-to-one）——数据完整时与 lag 数值等价，缺月时不会错位；formula 不含日期筛选（用户纠偏：筛选能放 SQL 的都放 SQL）。
+
+## 5.17 内网改动清单合入设计（2026-12-30，D178）
+
+`login.ts`：`ssoLogin`（configured 且有 login）驱动 SSO 按钮；`sso.devLogin === true` 时渲染内网账号输入框（`api.login(value)` → `POST /console/api/login`）；描述文字按 configured/devLogin/本机演示三态；三者都没有时给「没有可用的登录方式」提示框。`api.ts` 的 session 返回 `sso: { configured, login?, devLogin? }`。`datasources.ts` 的 `intranetDatasources(ctx, count)`：仅在 `platform.mode === "intranet"` 且 `platform.tools.semantics` 存在时，按 `env.datasources` 逐数据源 `listTables`/`listColumns` 拼 `DatasourceView`（默认密级缺省按 secret）；否则返回 undefined，api 的 datasources 回退 `CONSOLE_DATASOURCES`。
+
+## 5.18 鉴权拦截器与登录跳转设计（2026-12-30，D179）
+
+- 契约 `platform/auth.ts`：`AuthCheckInput{headers,cookies}`、`CookieAuthProvider{name, authenticate(input)→Caller|null}`、`cookieAuthFromAuthenticator(authenticator, name)`。
+- 拦截器 `adapters/console/auth-guard.ts`：`isPublicPath(path)`（/、/console、/console/、/console/static/*、/demo-api/*、/console/api/session、/console/api/sso/*、/console/api/login、/console/api/logout）；`authGuard(state, req)`：demoLogin 跳过 → 公开路径跳过 → /mcp 跳过（handleMcp 内用同一 provider 认人，保持 Host/Origin 与版本检查在鉴权之前）→ 调 cookieAuth.authenticate → null/异常/缺提供方 401 `{error:{code:"AUTH"}}` → 认出则返回 caller。router 在分发前调 guard，调用者写入 `req.authCaller`；gateway.authenticate/serveFile、events、async-jobs、upload、mcp-http、handleApi 优先用 authCaller。
+- 配置 `AUTH_ENV`：DSP_LOGIN_URL、DSP_DEMO_LOGIN → PlatformOptions.loginUrl/demoLogin → Platform.loginUrl/demoLogin/cookieAuth → ConsoleState；local 的 cookieAuth 由演示令牌的 Authenticator 包出，intranet 由入站鉴权 auth 包出（都可用 options.cookieAuth 覆盖）。
+- 演示登录开关（createConsoleState）：session.currentUser 与运行期 auth.authenticate 在原结果为空时兜底为演示管理员 alice（有效 Cookie 仍优先）；router 的拦截器整段跳过。
+- 前端：`console/src/redirect.ts` 的 `loginRedirectUrl(loginUrl, backUrl)`（{back} → encodeURIComponent(backUrl)）；`views/login-redirect.ts` 渲染「正在跳转到登录页…」并 window.location.replace；main.ts 路由 `#/login-redirect`（public）；state.ts 的 `bailToLogin()` 在 session.sso.loginUrl 存在时去登录跳转页，否则回 #/login。

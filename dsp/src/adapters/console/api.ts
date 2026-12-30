@@ -14,6 +14,7 @@ import type { ActionView, ConsoleUser, TryCallView } from "./types.ts";
 import { finish } from "./agent/index.ts";
 import type { FixedCase } from "./agent/index.ts";
 import { CONSOLE_DATASOURCES } from "./demodata.ts";
+import { intranetDatasources } from "./datasources.ts";
 import { auditRows, callRows, monitorView, rangeOf, serviceNames } from "./monitor.ts";
 import { callStats, listServices, serviceDetail } from "./services.ts";
 import { consoleUserOf, denyCrossSite, loginCookie, logoutCookie, secureCookie } from "./session.ts";
@@ -90,9 +91,10 @@ async function session(ctx: Ctx): Promise<unknown> {
   const notice = agent.kind === "model"
     ? `演示环境：数据与调用历史是编造的。智能体接了模型网关（${agent.model ?? ""}），写出来的协议同样要过编译器、要调试。`
     : "演示环境：数据与调用历史是编造的；智能体是离线规则版，没有接模型网关。";
-  // 单点登录（决策 D165）：页面按 configured 决定显示 SSO 按钮还是账号卡片；login 是发起跳转的路径
+  // 单点登录（决策 D165）：页面按 configured 决定显示 SSO 按钮还是账号卡片；login 是跳转路径，devLogin 为真时显示内网账号输入框（D178）
   const configured = ctx.state.sso?.isConfigured() === true;
-  return { user, accounts: ctx.state.users, notice, agent, sso: { configured, ...(configured ? { login: `${ctx.state.basePath}/console/api/sso/login` } : {}) } };
+  const ssoOut = { configured, ...(configured ? { login: `${ctx.state.basePath}/console/api/sso/login` } : {}), ...(ctx.state.sso?.devLogin !== undefined ? { devLogin: true } : {}), ...(ctx.state.loginUrl === undefined ? {} : { loginUrl: ctx.state.loginUrl }) };
+  return { user, accounts: ctx.state.users, notice, agent, sso: ssoOut };
 }
 
 async function login(ctx: Ctx): Promise<Raw> {
@@ -127,14 +129,13 @@ async function datasources(ctx: Ctx): Promise<unknown> {
   for (const service of services) {
     for (const datasource of service.datasources) count.set(datasource, (count.get(datasource) ?? 0) + 1);
   }
-  return {
-    total: services.length,
-    datasources: CONSOLE_DATASOURCES.map((ds) => ({
-      id: ds.id, name: ds.name, dialect: ds.dialect, defaultRisk: ds.defaultRisk, forceReview: ds.forceReview, description: ds.description,
-      tables: ds.tables.map((table) => ({ ...table, columns: table.columns.map((column) => ({ ...column })) })),
-      serviceCount: count.get(ds.id) ?? 0,
-    })),
-  };
+  // 内网读语义建模平台的精确目录（决策 D178）；本机返回 undefined，用演示目录兜底
+  const precise = await intranetDatasources(ctx, count);
+  return { total: services.length, datasources: precise ?? CONSOLE_DATASOURCES.map((ds) => ({
+    id: ds.id, name: ds.name, dialect: ds.dialect, defaultRisk: ds.defaultRisk, forceReview: ds.forceReview, description: ds.description,
+    tables: ds.tables.map((table) => ({ ...table, columns: table.columns.map((column) => ({ ...column })) })),
+    serviceCount: count.get(ds.id) ?? 0,
+  })) };
 }
 
 async function services(ctx: Ctx): Promise<unknown> {
@@ -482,7 +483,7 @@ export async function handleApi(state: ConsoleState, req: GatewayRequest): Promi
   const found = matchRoute(req.method.toUpperCase(), path);
   if (found === undefined) return notFound(`没有这个接口：${req.method} /console/api/${path}`);
   if (denyCrossSite(req)) return fail("FORBIDDEN", 403, "跨站请求被拒绝", "Origin 与 Host 不一致；带 Origin 的非只读请求必须来自同源页面");
-  const su = await state.session.currentUser({ scheme: "sso", headers: req.headers, cookies: req.cookies });
+  const su = req.authCaller !== undefined ? req.authCaller : await state.session.currentUser({ scheme: "sso", headers: req.headers, cookies: req.cookies });
   const user = su === null ? null : consoleUserOf(state.users, su);
   if (user === null && !found.route.public) return unauthorized();
   const body = isRecord(req.body) ? req.body : {};

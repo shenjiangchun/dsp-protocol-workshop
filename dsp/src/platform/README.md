@@ -12,6 +12,7 @@
 | --- | --- | --- |
 | `ports.ts` | 端口契约：协议平台的实现唯一直接引用的文件。只有类型与两个“令牌怎么出示”的约定（`SESSION_COOKIE`、`presentedToken`） | **不改**。契约变更只做向后兼容增量（决策 D146），破坏性变更升版本并同步基线，回本地加 |
 | `session.ts` | 控制台会话契约（`SessionPort`）：与 `ports.ts` 同级的契约文件，协议平台的实现同样直接引用 | **不改** |
+| `auth.ts` | 鉴权拦截器契约（`CookieAuthProvider`，决策 D179）：通用能力全部接口按 Cookie 认人的内网对接 interface（`cookieAuthFromAuthenticator` 把入站鉴权端口包成提供方） | **不改** |
 | `types.ts` | 装配结果 `Platform` 的形状 | **不改** |
 | `config.ts` | 对接层认的全部环境变量（变量一览在文件头）与环境变量 → 装配选项 | 一般不改；要加变量就在这里加 |
 | `index.ts` | 装配入口 `createPlatform`，再导出全部实现。协议平台的装配代码只认它 | 只在“多了一类要装配的东西”时改 |
@@ -80,6 +81,8 @@ npm run platform:sync -- <内网的代码目录> --apply    # 执行；目标里
 | `DSP_TRUST_PROXY` | 不给 | 兼容保留：`1` 等价于信任内网私有段与回环；新部署请用 `DSP_TRUSTED_PROXIES` 显式列来源 |
 
 控制台会话走 `SessionPort`（`session.ts`）：`currentUser` 认人，`login` / `logout` 可选。本机实现是演示账号（`local/memory-ports.ts` 的 `createFakeSession`，按令牌认人、按账号名登录）；内网实现是单点登录（`intranet/auth.ts` 的 `createIntranetSession` 与 `SsoProvider`，只认 Cookie，登录与登出在平台的单点登录里完成）。控制台页面与接口只认端口，演示账号与单点登录是同一种东西的两个实现。会话 Cookie：Path 跟宿主前缀（默认 `/`）、HTTPS（含可信反代声明的 X-Forwarded-Proto）带 Secure；控制台非只读接口带 Origin 时校验与 Host 同源，跨站拒绝（`adapters/console/session.ts`）。
+
+鉴权拦截器与登录跳转（决策 D179）：通用能力的全部接口（控制台接口、`/v1`、MCP、文件与任务入口）先过 `adapters/console/auth-guard.ts` 的鉴权拦截器——按请求带来的 Cookie 调 `CookieAuthProvider`（`auth.ts`）认人，认不出 401；认出的调用者经 `GatewayRequest.authCaller` 供下游复用。内网实现 `CookieAuthProvider`（或实现入站鉴权 `Authenticator` 后用 `cookieAuthFromAuthenticator` 包一层）即可接上；本机用演示令牌。未登录时前端跳到登录跳转页 `#/login-redirect`，按配置的登录页链接 `DSP_LOGIN_URL`（可含 `{back}` 占位符）跳转；非内网演示登录开关 `DSP_DEMO_LOGIN=1`：不跳登录页、不走鉴权拦截器，请求按演示管理员处理。
 
 ## 对接缺陷修订（评估报告 P0-1..P0-6，决策 D142–D147）
 

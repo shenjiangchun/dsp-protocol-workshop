@@ -12,6 +12,7 @@ import type { GatewayOutput } from "../../gateway/types.ts";
 import type { GatewayRequest, GatewayResponse } from "../../gateway/types.ts";
 import { JSON_MEDIA } from "../../gateway/types.ts";
 import { handleApi } from "./api.ts";
+import { authGuard } from "./auth-guard.ts";
 import { handleDemoApi } from "./demo-api.ts";
 import { handleMcp } from "./mcp-http.ts";
 import type { McpTransportOptions } from "./mcp-http.ts";
@@ -43,15 +44,22 @@ export function createConsoleGateway(state: ConsoleState, options: ConsoleGatewa
       const request: GatewayRequest = path === req.path ? req : { ...req, path };
       const home = `${base}/console/`;
       if (path === "/") return { status: 302, headers: { Location: home }, body: "" };
+      // 鉴权拦截器（决策 D179）：演示登录开关打开时跳过；其余按 Cookie 认人，认不出 401（页面与登录入口不拦）
+      const guard = await authGuard(state, request);
+      if (guard.deny !== undefined) return guard.deny;
+      const authed: GatewayRequest = guard.caller === undefined ? request : { ...request, authCaller: guard.caller };
       if (path === "/console" || path.startsWith("/console/")) {
-        if (path.startsWith("/console/api/") || path === "/console/api") return handleApi(state, request);
+        if (path.startsWith("/console/api/") || path === "/console/api") return handleApi(state, authed);
         if (path === "/console" || path === "/console/") return (await serveFront("/console/")) ?? page(500, "页面入口 index.html 不存在");
         if (path.startsWith("/console/static/")) return (await serveFront(path)) ?? page(404, `页面文件不存在：${path}`);
         return page(404, `路径不存在：${path}`);
       }
-      if (path === "/mcp") return handleMcp(state.runtime, request, { ...options.mcp, trustProxy: state.trustProxy, trustedProxies: state.trustedProxies });
-      if (path.startsWith("/demo-api/")) return handleDemoApi(request);
-      return state.runtime.gateway.handle(request);
+      if (path === "/mcp") {
+        const cookieAuth = state.demoLogin === true ? undefined : state.cookieAuth;
+        return handleMcp(state.runtime, authed, { ...options.mcp, trustProxy: state.trustProxy, trustedProxies: state.trustedProxies, ...(cookieAuth === undefined ? {} : { cookieAuth }) });
+      }
+      if (path.startsWith("/demo-api/")) return handleDemoApi(authed);
+      return state.runtime.gateway.handle(authed);
     },
   };
 }

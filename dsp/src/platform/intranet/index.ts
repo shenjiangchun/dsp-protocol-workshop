@@ -15,6 +15,7 @@ import { createFileArtifactStore } from "../local/file-artifacts.ts";
 import { createOutboxNotifyPort } from "../local/notify.ts";
 import { createNodeHttpPort, createOutboundAllowlist } from "../local/http-client.ts";
 import { assembleModel } from "../model.ts";
+import { cookieAuthFromAuthenticator } from "../auth.ts";
 import { createKernelLedger } from "../kernel-store.ts";
 import { createMySqlStores } from "../mysql/index.ts";
 import type { Platform } from "../types.ts";
@@ -80,10 +81,14 @@ export async function createIntranetPlatform(options: PlatformOptions): Promise<
     },
     // 控制台会话：认人走单点登录（上面的 auth），登录与登出在平台的单点登录里完成
     session: createIntranetSession(auth),
+    // 鉴权拦截器（决策 D179）：Cookie 校验走同一个入站鉴权（auth 接好后这里自动认人；没接时一律 401）
+    cookieAuth: options.cookieAuth ?? cookieAuthFromAuthenticator(auth, "intranet-sso"),
     sessionCookie: options.sessionCookie ?? SESSION_COOKIE,
     basePath: options.basePath ?? "",
     trustProxy: options.trustProxy ?? false,
     trustedProxies: options.trustedProxies ?? [],
+    ...(options.loginUrl === undefined ? {} : { loginUrl: options.loginUrl }),
+    ...(options.demoLogin === true ? { demoLogin: true } : {}),
     tools,
     // 通知替身（决策 D140）：发件箱落在产物目录下；平台有自己的通知服务时替换这个端口
     notify: createOutboxNotifyPort({ dir: join(artifactDir, "notify"), now: () => now() }),

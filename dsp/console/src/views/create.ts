@@ -345,8 +345,8 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
         onThinking(part) { thinking.logThinking(part); },
         onArtifact(round, xml) { thinking.logArtifact(round, xml); },
       });
-      // 结果出来后保留思考气泡：转圈换成对勾，中间过程留在对话里可展开回看
-      thinking.finish("已完成");
+      // 结果出来后保留思考气泡：转圈换成对勾，中间过程留在对话里可展开回看；没有过程可看（如未调模型）就移除
+      thinking.finish("已完成", true);
       apply(view);
     } catch (err) {
       if (controller.signal.aborted) {

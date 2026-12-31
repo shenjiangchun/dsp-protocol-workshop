@@ -23,11 +23,12 @@ export function richText(text: string): Child[] {
 
 /** 等待中的气泡：状态行随阶段更新，思考过程默认折叠，模型正文与每轮的协议按进度填进去（决策 D155）。
  *  结果出来之后**不删掉**——finish 把转圈换成对勾，中间过程留在对话里随时展开回看。 */
-export function thinkingBubble(initial: string): { root: HTMLElement; setStatus: (text: string) => void; log: (line: string) => void; logText: (text: string) => void; logThinking: (text: string) => void; logArtifact: (round: number, xml?: string) => void; finish: (text: string) => void } {
+export function thinkingBubble(initial: string): { root: HTMLElement; setStatus: (text: string) => void; log: (line: string) => void; logText: (text: string) => void; logThinking: (text: string) => void; logArtifact: (round: number, xml?: string) => void; finish: (text: string, removeIfEmpty?: boolean) => void } {
   const status = h("span", null, initial);
   const spinnerBox = spinner("");
   spinnerBox.appendChild(status);
   const logBox = h("div", { class: "thinking-log" });
+  const details = h("details", { class: "thinking-details" }, h("summary", null, "思考过程"), logBox);
   let textPre: HTMLElement | undefined;
   let textBuf = "";
   let thinkingPre: HTMLElement | undefined;
@@ -36,7 +37,7 @@ export function thinkingBubble(initial: string): { root: HTMLElement; setStatus:
     if (textBuf.trim() === "") return;
     if (textPre === undefined) {
       logBox.appendChild(h("div", { class: "thinking-line muted" }, "模型输出："));
-      textPre = h("pre", { class: "thinking-text" });
+      textPre = h("pre", { class: "thinking-text thinking-output" });
       logBox.appendChild(textPre);
     }
     textPre.textContent = textBuf;
@@ -45,16 +46,16 @@ export function thinkingBubble(initial: string): { root: HTMLElement; setStatus:
     if (thinkingBuf.trim() === "") return;
     if (thinkingPre === undefined) {
       logBox.appendChild(h("div", { class: "thinking-line muted" }, "推理过程："));
-      thinkingPre = h("pre", { class: "thinking-text" });
+      thinkingPre = h("pre", { class: "thinking-text thinking-thinking" });
       logBox.appendChild(thinkingPre);
     }
     thinkingPre.textContent = thinkingBuf;
   };
+  const root = h("div", { class: "msg msg-agent msg-thinking" },
+    h("div", { class: "msg-avatar", "aria-hidden": "true" }, icon("bolt")),
+    h("div", { class: "msg-body stack" }, spinnerBox, details));
   return {
-    root: h("div", { class: "msg msg-agent" },
-      h("div", { class: "msg-avatar", "aria-hidden": "true" }, icon("bolt")),
-      h("div", { class: "msg-body stack" }, spinnerBox,
-        h("details", { class: "thinking-details" }, h("summary", null, "思考过程"), logBox))),
+    root,
     setStatus(text) {
       status.textContent = text;
     },
@@ -80,15 +81,21 @@ export function thinkingBubble(initial: string): { root: HTMLElement; setStatus:
         logBox.appendChild(h("div", { class: "thinking-line" }, `第 ${round} 轮：模型没有给出协议`));
         return;
       }
-      logBox.appendChild(h("details", { class: "thinking-details" }, h("summary", null, `第 ${round} 轮协议`), h("pre", { class: "thinking-text" }, xml)));
+      logBox.appendChild(h("details", { class: "thinking-details" }, h("summary", null, `第 ${round} 轮协议`), h("pre", { class: "thinking-text thinking-protocol" }, xml)));
     },
-    finish(text) {
+    finish(text, removeIfEmpty = false) {
       flushText();
       flushThinking();
       textPre = undefined;
       textBuf = "";
       thinkingPre = undefined;
       thinkingBuf = "";
+      // 这一轮根本没调模型（例如先给出确认卡片）或什么过程都没有：不留一个展开后空白的按钮
+      if (removeIfEmpty && logBox.childElementCount === 0) {
+        root.remove();
+        return;
+      }
+      if (logBox.childElementCount === 0) details.hidden = true;
       // 转圈换成对勾：气泡留在对话里，中间过程与推理可随时展开回看
       spinnerBox.replaceChildren(icon("check"), status);
       status.textContent = text;

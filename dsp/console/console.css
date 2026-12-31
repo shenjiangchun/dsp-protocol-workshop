@@ -146,7 +146,7 @@ tbody tr:hover{background:var(--bg)}
 .foot-note{padding:var(--s-2) var(--s-4);font-size:12px;color:var(--muted);border-top:1px solid var(--divider)}
 
 /* 创建流 */
-.create-layout{display:grid;grid-template-columns:272px minmax(360px,1fr) minmax(420px,1.1fr);gap:var(--s-4);align-items:start}
+.create-layout{display:grid;grid-template-columns:248px minmax(400px,1.22fr) minmax(400px,1fr);gap:var(--s-4);align-items:start}
 .steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:var(--s-1)}
 .steps li{display:grid;grid-template-columns:20px minmax(0,1fr);gap:var(--s-3);align-items:start;padding:var(--s-2) var(--s-4);font-size:14px;color:var(--muted)}
 .steps li .sub{display:block;font-size:12px;overflow:hidden;text-overflow:ellipsis}
@@ -579,11 +579,16 @@ pre.json{margin:0;padding:var(--s-3);background:var(--sunken);border-radius:var(
 }
 
 /* 对话等待中的思考过程：默认折叠，模型正文与每轮协议按进度填进去 */
-.thinking-details{margin-top:var(--s-1);font-size:12px;color:var(--muted);border-left:2px solid var(--divider);padding-left:var(--s-2)}
+.thinking-details{margin-top:var(--s-1);font-size:12px;color:var(--muted);border-left:2px solid var(--divider);padding-left:var(--s-2);min-width:0}
+.msg-thinking .msg-body{flex:1 1 auto;width:100%;min-width:0;max-width:100%}
+.msg-thinking .thinking-details{width:100%;max-width:100%}
 .thinking-details summary{cursor:pointer;user-select:none}
-.thinking-log{display:flex;flex-direction:column;gap:var(--s-1);margin-top:var(--s-1);max-height:240px;overflow:auto}
-.thinking-line{white-space:pre-wrap;word-break:break-word}
-.thinking-text{font-family:var(--mono,monospace);font-size:11px;white-space:pre-wrap;word-break:break-all;margin:0;padding:var(--s-1) var(--s-2);background:var(--surface);border:1px solid var(--divider);border-radius:var(--r-s);max-height:160px;overflow:auto}
+.thinking-log{display:flex;flex-direction:column;align-items:stretch;gap:var(--s-2);margin-top:var(--s-1);max-height:min(52vh,560px);overflow:auto}
+.thinking-log > *{flex:none}
+.thinking-line{white-space:pre-wrap;word-break:break-word;line-height:1.5}
+.thinking-text{font-family:var(--mono,monospace);font-size:12px;line-height:1.55;white-space:pre-wrap;word-break:break-word;margin:0;padding:var(--s-2) var(--s-3);background:var(--surface);border:1px solid var(--divider);border-radius:var(--r-s);max-height:none;overflow:visible}
+.thinking-log .thinking-output{max-height:260px;overflow:auto}
+.thinking-log .thinking-protocol{max-height:300px;overflow:auto}
 
 /* 会话记录（决策 D156） */
 .history-list{display:flex;flex-direction:column;gap:var(--s-1);max-height:260px;overflow:auto}

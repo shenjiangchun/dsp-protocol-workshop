@@ -43,7 +43,7 @@ async function runSql(call: ToolCall): Promise<ToolResult> {
     throw portError(call, error, { message: "查询执行失败", hint: "检查 SQL 的语法、表名与字段名，或确认数据源可用" });
   }
 
-  const table = tableOf(call, result);
+  const table = tableOf(call, result, sql, body);
   const rows = table.rows.length;
   // 适配器给了源侧截断标记就以它为准（新契约）；没给（旧契约）保留「多取一行」与平台上限的保守判断：
   // 拿到上限那么多行时分不清是正好这么多还是被压掉了，只能当作可能被截断。上限取步骤声明、平台上限与数据源上限的最小值。
@@ -232,7 +232,7 @@ function capOf(platformCap: number, datasourceCap?: number): number {
   return platformCap;
 }
 
-function tableOf(call: ToolCall, result: QueryResult): Table {
+function tableOf(call: ToolCall, result: QueryResult, sql: string, body: SqlBody): Table {
   if (!isTable(result?.table)) {
     fail(call, {
       code: "TOOL",
@@ -240,5 +240,63 @@ function tableOf(call: ToolCall, result: QueryResult): Table {
       hint: "检查查询端口的适配器：结果要转成含 columns 与 rows 两个数组的表格",
     });
   }
-  return result.table;
+  const table = result.table;
+  if (table.columns.length > 0) return table;
+  // 有些适配器对 0 行结果只回 rows: []、没有列元数据：保住列结构，后面的 formula join 才能按列名工作（决策 D186）
+  if (table.rows.length > 0) {
+    const first = table.rows[0] ?? {};
+    return { columns: Object.keys(first).map((name) => ({ name, type: "unknown" })), rows: table.rows };
+  }
+  const names = body.outputColumns !== undefined && body.outputColumns.length > 0 ? body.outputColumns : selectColumnNames(sql);
+  return names.length === 0 ? table : { columns: names.map((name) => ({ name, type: "unknown" })), rows: [] };
+}
+
+/** 从 SQL 的最外层 SELECT 列表尽量读出输出列名（0 行结果且适配器没给列元数据时兜底用）。 */
+export function selectColumnNames(sql: string): string[] {
+  const text = sql.replace(/--[^\n]*/g, " ").replace(/\/\*[\s\S]*?\*\//g, " ");
+  const select = /\bselect\b/i.exec(text);
+  if (select === null) return [];
+  let i = (select.index ?? 0) + 6;
+  const skipSpace = (): void => { while (i < text.length && /\s/.test(text[i] ?? "")) i += 1; };
+  skipSpace();
+  if (/^distinct\b/i.test(text.slice(i))) i += 8;
+  const parts: string[] = [];
+  let depth = 0;
+  let start = i;
+  let quote = "";
+  for (; i < text.length; i += 1) {
+    const ch = text[i] ?? "";
+    if (quote !== "") {
+      if (ch === quote && text[i - 1] !== "\\") quote = "";
+      continue;
+    }
+    if (ch === "'" || ch === '"' || ch === "`") { quote = ch; continue; }
+    if (ch === "(") { depth += 1; continue; }
+    if (ch === ")") { depth = Math.max(0, depth - 1); continue; }
+    if (depth === 0 && ch === ",") { parts.push(text.slice(start, i)); start = i + 1; continue; }
+    if (depth === 0 && /\bfrom\b/i.test(text.slice(i, i + 4)) && (i === 0 || /\s/.test(text[i - 1] ?? ""))) {
+      parts.push(text.slice(start, i));
+      break;
+    }
+  }
+  if (parts.length === 0) parts.push(text.slice(start));
+  const names: string[] = [];
+  for (const part of parts) {
+    let expr = part.trim();
+    if (expr === "" || expr === "*" || /\.\*$/.test(expr)) continue;
+    const asMatch = /\s+as\s+[`"]?([A-Za-z_][A-Za-z0-9_]*)[`"]?\s*$/i.exec(expr);
+    if (asMatch !== null) { names.push(asMatch[1] ?? ""); continue; }
+    // 没有 AS：取末尾的标识符（列名或隐式别名）
+    const tail = /(?:^|[\s.])([A-Za-z_][A-Za-z0-9_]*)[`"]?\s*$/.exec(expr);
+    if (tail !== null && /^[A-Za-z_][A-Za-z0-9_]*$/.test(expr) === false) {
+      // 表达式有别名形式 `expr alias`
+      const simple = /^[`"]?([A-Za-z_][A-Za-z0-9_]*)[`"]?$/.test(expr);
+      if (!simple) { names.push(tail[1] ?? ""); continue; }
+    }
+    if (/^[`"]?[A-Za-z_][A-Za-z0-9_]*[`"]?$/.test(expr) || /\.[`"]?[A-Za-z_][A-Za-z0-9_]*[`"]?$/.test(expr)) {
+      const last = /([A-Za-z_][A-Za-z0-9_]*)[`"]?$/.exec(expr);
+      if (last !== null) names.push(last[1] ?? "");
+    }
+  }
+  return [...new Set(names.filter((name) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(name)))];
 }

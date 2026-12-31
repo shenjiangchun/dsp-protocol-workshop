@@ -93,6 +93,8 @@ export interface Platform {
   readonly definitions?: DefinitionFingerprints;
   /** 语义检索（决策 D161）：按用户问题召回相关的表/列/指标/术语；不可用时回退全量目录。内网适配语义平台，本机是演示实现。 */
   readonly retrieval?: SemanticRetrievalPort;
+  /** 新建页的示例问题（可选）：内网不提供就不显示演示示例；外部演示 overlay 可给。 */
+  readonly examples?: readonly string[];
   /** 单点登录提供方（决策 D165）：DSP 核心页面框架驱动它；内网注入华为 W3 的真实实现，本机是不配好的桩。 */
   readonly sso?: SsoProvider;
   /** 鉴权拦截器用的 Cookie 校验提供方（决策 D179）：内网注入真实现，本机认演示令牌；不给时拦截器一律 401。 */

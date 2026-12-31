@@ -91,7 +91,8 @@ async function session(ctx: Ctx): Promise<unknown> {
   const configured = ctx.state.sso?.isConfigured() === true;
   const devAccounts = ctx.state.sso?.devLogin === undefined ? undefined : ctx.state.sso.devAccounts?.();
   const ssoOut = { configured, ...(configured ? { login: `${ctx.state.basePath}/console/api/sso/login` } : {}), ...(ctx.state.sso?.devLogin !== undefined ? { devLogin: true } : {}), ...(devAccounts === undefined || devAccounts.length === 0 ? {} : { devAccounts: [...devAccounts] }), ...(ctx.state.loginUrl === undefined ? {} : { loginUrl: ctx.state.loginUrl }) };
-  return { user, accounts: ctx.state.users, notice, agent, sso: ssoOut, mode: ctx.state.platform.mode };
+  const examples = ctx.state.platform.examples;
+  return { user, accounts: ctx.state.users, notice, agent, sso: ssoOut, mode: ctx.state.platform.mode, cookieName: ctx.state.cookieName, ...(examples === undefined ? {} : { examples: [...examples] }) };
 }
 
 async function login(ctx: Ctx): Promise<Raw> {
@@ -363,7 +364,7 @@ async function calls(ctx: Ctx): Promise<unknown> {
     limit: qnum(q, "limit") ?? 100,
   });
   const names = await serviceNames(ctx.state);
-  const note = ctx.state.storage === "mysql"
+  const note = ctx.state.platform.mode === "intranet" ? "" : ctx.state.storage === "mysql"
     ? "服务、版本、审计与调用记录存在 MySQL 里：上次运行之前的记录来自上一次，第一次启动时灌入的演示历史也在其中。"
     : ctx.state.seededHistory ? `调用历史里 ${ctx.state.startedAt} 之前的记录是启动时合成的演示数据。` : "";
   return { calls: await callRows(ctx.state, records, names), note };

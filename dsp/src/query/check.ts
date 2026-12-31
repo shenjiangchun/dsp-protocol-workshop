@@ -75,8 +75,13 @@ export function checkQuery(query: QueryDecl, options: CheckOptions): QueryProble
         if (col.func === "countDistinct" && (col.field === undefined || col.field === "")) {
           add("QUERY_AGG_FIELD", `去重计数 "${col.name}" 没有写 field`, '写成 <agg func="countDistinct" name="…" field="列名"/>', col);
         }
+        const noField = col.func !== "count" && col.func !== "countDistinct" && (col.field === undefined || col.field === "") && (col.expr === undefined || col.expr.trim() === "");
+        const sameNameMissing = col.func !== "count" && col.func !== "countDistinct" && col.expr === undefined && col.field !== undefined && col.field === col.name && known !== undefined && !known.has(col.field.toLowerCase());
+        if (noField || sameNameMissing) {
+          add("QUERY_AGG_FIELD", `聚合列 "${col.name}" 没有写 field，表里也没有同名列 "${col.name}"`, `写 field="被聚合的列名"，例如 <agg func="${col.func}" name="${col.name}" field="列名"/>；或把算式写在正文里`, col);
+        }
         if (col.expr !== undefined && col.expr.trim() !== "") expression(col.expr, `聚合列 "${col.name}" 的正文`, col, (name) => tableColumn(name, col));
-        if (col.field !== undefined) tableColumn(col.field, col);
+        if (col.field !== undefined && !sameNameMissing) tableColumn(col.field, col);
         break;
       default:
         if (groups.length === 0) {

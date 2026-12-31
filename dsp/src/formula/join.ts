@@ -41,10 +41,18 @@ export function runJoin(input: Table, spec: JoinOp, _evalExpr: EvalExpr, _base: 
   if (spec.on.length === 0) {
     throw new FormulaError("join", "必须至少提供一个关联列 on");
   }
-  const leftKeys = requireColumns(left, spec.on, "join", "左表");
-  requireColumns(right, spec.on, "join", "右表");
-  const keyNames = leftKeys.map((column) => column.name);
-  const onSet = new Set(keyNames);
+  // on 支持「同名列」或「左列=右列」（决策 D186）
+  const pairs = spec.on.map((entry) => {
+    const [leftName = "", rightName] = String(entry).split("=");
+    const right = rightName === undefined ? leftName : rightName;
+    if (leftName === "" || right === "") throw new FormulaError("join", `关联列 "${String(entry)}" 写法不对，应为「列名」或「左列=右列」`);
+    return [leftName, right] as const;
+  });
+  const leftKeys = requireColumns(left, pairs.map(([leftName]) => leftName), "join", "左表");
+  const rightKeys = requireColumns(right, pairs.map(([, rightName]) => rightName), "join", "右表");
+  const leftKeyNames = leftKeys.map((column) => column.name);
+  const rightKeyNames = rightKeys.map((column) => column.name);
+  const rightKeySet = new Set(rightKeyNames);
   const leftNames = columnNames(left);
 
   // 右表输出列：[右表源列名, 输出列名]
@@ -52,7 +60,7 @@ export function runJoin(input: Table, spec: JoinOp, _evalExpr: EvalExpr, _base: 
   const rightColumns: Column[] = [];
   const leftNameSet = new Set(leftNames);
   for (const column of right.columns) {
-    if (onSet.has(column.name)) continue;
+    if (rightKeySet.has(column.name)) continue;
     const target = leftNameSet.has(column.name) ? `${alias}.${column.name}` : column.name;
     rightPicks.push([column.name, target]);
     rightColumns.push({ name: target, type: column.type });
@@ -63,7 +71,7 @@ export function runJoin(input: Table, spec: JoinOp, _evalExpr: EvalExpr, _base: 
   // 右表按键建立哈希桶，键为各关联列取值的分组键。
   const buckets = new Map<string, number[]>();
   right.rows.forEach((row, index) => {
-    const key = joinKey(row, keyNames);
+    const key = joinKey(row, rightKeyNames);
     if (key === null) return;
     const bucket = buckets.get(key);
     if (bucket === undefined) buckets.set(key, [index]);
@@ -76,7 +84,7 @@ export function runJoin(input: Table, spec: JoinOp, _evalExpr: EvalExpr, _base: 
     for (const bucket of buckets.values()) {
       if (bucket.length <= 1 || dups.length >= 5) continue;
       const row = right.rows[bucket[0] ?? 0];
-      dups.push(`${keyNames.map((name) => `${name}=${String(row?.[name] ?? "null")}`).join("、")}（${bucket.length} 行）`);
+      dups.push(`${rightKeyNames.map((name) => `${name}=${String(row?.[name] ?? "null")}`).join("、")}（${bucket.length} 行）`);
     }
     if (dups.length > 0) {
       throw new FormulaError(
@@ -96,7 +104,7 @@ export function runJoin(input: Table, spec: JoinOp, _evalExpr: EvalExpr, _base: 
   const matched = new Set<number>();
   const rows: Row[] = [];
   for (const leftRow of left.rows) {
-    const key = joinKey(leftRow, keyNames);
+    const key = joinKey(leftRow, leftKeyNames);
     const hits = key === null ? undefined : buckets.get(key);
     if (hits === undefined) {
       if (kind !== "inner") rows.push(combine(leftRow, undefined));

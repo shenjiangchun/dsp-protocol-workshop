@@ -228,6 +228,44 @@ export const builtinFunctions: ReadonlyMap<string, FunctionDef> = new Map<string
   ["sum", fn(1, undefined, (args) => aggregate("sum", args, sumOrAvg(false)))],
   ["avg", fn(1, undefined, (args) => aggregate("avg", args, sumOrAvg(true)))],
   ["coalesce", fn(1, undefined, (args) => args.find((a) => !isNullish(a)) ?? null)],
+  // 类型转换（决策 D186）：cast(x, "number") / CAST(x AS number)；SQL 风格的 CAST 由解析器改写成这个调用。
+  ["cast", fn(2, 2, ([v, target], scope) => {
+    if (isNullish(v)) return null;
+    if (typeof target !== "string") fail("cast 的第 2 个参数应该是类型名（number、integer、string、boolean、date）");
+    const type = target.trim().toLowerCase();
+    if (["number", "decimal", "numeric", "float", "double"].includes(type)) {
+      const d = toDecimal(v);
+      return d ?? fail(`cast 不能把${kindOf(v)}转成 ${type}`, "只有数值或数字字符串才能转成数值");
+    }
+    if (["integer", "int", "bigint"].includes(type)) {
+      const d = toDecimal(v);
+      if (d === null) fail(`cast 不能把${kindOf(v)}转成 ${type}`, "只有数值或数字字符串才能转成整数");
+      return d.round(0);
+    }
+    if (["string", "text", "varchar"].includes(type)) {
+      const t = toText(v);
+      return t ?? fail(`cast 不能把${kindOf(v)}转成 ${type}`, "对象与数组不能直接转成字符串");
+    }
+    if (["boolean", "bool"].includes(type)) {
+      if (typeof v === "boolean") return v;
+      if (typeof v === "string") {
+        const s = v.trim().toLowerCase();
+        if (["true", "1", "yes", "y"].includes(s)) return true;
+        if (["false", "0", "no", "n", ""].includes(s)) return false;
+        fail(`cast 不能把字符串 "${v}" 转成布尔值`, '用 true、false、1、0、yes、no 这类取值');
+      }
+      if (typeof v === "number" || v instanceof Decimal) {
+        const d = toDecimal(v);
+        return d === null ? null : !d.isZero();
+      }
+      fail(`cast 不能把${kindOf(v)}转成 ${type}`);
+    }
+    if (type === "date") {
+      const ms = epochArg(v, "cast", 0, timezone(scope));
+      return ms === null ? null : Decimal.from(ms);
+    }
+    return fail(`cast 不支持目标类型 "${target}"`, "可用类型：number、integer、string、boolean、date");
+  })],
   // 字符串
   ["len", fn(1, 1, ([v]) => {
     if (isNullish(v)) return null;

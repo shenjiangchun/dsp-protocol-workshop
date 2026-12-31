@@ -25,9 +25,15 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
   // 状态行跟着实际阶段走：一开始只是「思考中」，收到阶段事件再换（决策 D155）
   const waiting = modelAgent ? "正在思考…" : "正在生成协议并编译…";
   const who = user()?.name ?? "你";
+  const demoExamples = modelAgent ? MODEL_EXAMPLES : EXAMPLES;
+  const examples: readonly string[] = state.session?.examples ?? (state.session?.mode === "intranet" ? [] : demoExamples);
+  const hint = examples.length === 0 ? "" : "点下面的示例开始。";
+  const localDemo = state.session?.mode !== "intranet";
   const greeting = modelAgent
-    ? `你好，${who}。描述你要的数据服务，我来写协议草稿（${agent.model ?? "模型"}）。点下面的示例开始。`
-    : `你好，${who}。描述你要的数据服务，我来生成协议草稿。我现在是离线规则版替身，能做四类演示服务；点下面的示例开始。`;
+    ? `你好，${who}。描述你要的数据服务，我来写协议草稿（${agent.model ?? "模型"}）。${hint}`
+    : localDemo
+      ? `你好，${who}。描述你要的数据服务，我来生成协议草稿。我现在是离线规则版替身，能做四类演示服务；${hint}`
+      : `你好，${who}。描述你要的数据服务，我来生成协议草稿。${hint}`;
   const STAGE_TEXT: Record<string, string> = {
     thinking: "模型正在思考…",
     compiling: "编译器正在检查…",
@@ -62,7 +68,7 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
           draft = { mods: {}, datasourceIds: [...selectedDs] };
           if (clearExisting) {
             resetDraftState();
-            renderSuggestions(modelAgent ? MODEL_EXAMPLES : EXAMPLES);
+            renderSuggestions(examples);
             pushMessage("agent", [bubble("数据源范围已切换：草稿与对话上下文已清空，重新描述需求。")]);
           }
           refreshChips();
@@ -187,7 +193,7 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
 
   async function newConversation(): Promise<void> {
     if (busy) { toast("正在生成中，先停止或等完成后再开始新对话"); return; }
-    const reset = (): void => { resetDraftState(); chat.replaceChildren(); pushMessage("agent", [bubble(greeting)]); renderSuggestions(modelAgent ? MODEL_EXAMPLES : EXAMPLES); input.value = ""; input.focus(); };
+    const reset = (): void => { resetDraftState(); chat.replaceChildren(); pushMessage("agent", [bubble(greeting)]); renderSuggestions(examples); input.value = ""; input.focus(); };
     if (xml === undefined && !started) { reset(); return; }
     const ok = await confirm({ title: "开始新对话？", body: [h("p", null, "当前对话与草稿会被清空，未保存的内容不会保留。")], okLabel: "清空并开始" });
     if (ok) reset();
@@ -465,7 +471,7 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
   } else {
     pushMessage("agent", [bubble(greeting)]);
     if (serviceId === null) {
-      renderSuggestions(modelAgent ? MODEL_EXAMPLES : EXAMPLES);
+      renderSuggestions(examples);
     } else if (modelAgent) {
       // 从详情页进来：模型版先把当前版本摆出来（不调模型），等用户说改哪里
       renderSuggestions([]);

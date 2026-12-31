@@ -45,7 +45,7 @@ const ids = (src: string, scope: Scope = withOrders): string => json(`pluck(${sr
 describe("函数表", () => {
   const expected: Readonly<Record<string, readonly [number, number | undefined]>> = {
     abs: [1, 1], round: [1, 2], floor: [1, 1], ceil: [1, 1], min: [1, undefined], max: [1, undefined], sum: [1, undefined],
-    avg: [1, undefined], coalesce: [1, undefined],
+    avg: [1, undefined], coalesce: [1, undefined], cast: [2, 2],
     len: [1, 1], upper: [1, 1], lower: [1, 1], trim: [1, 1], substr: [2, 3], split: [2, 2], join: [1, 2], replace: [3, 3],
     includes: [2, 2], startsWith: [2, 2], endsWith: [2, 2], concat: [1, undefined],
     date: [1, 1], dateFormat: [2, 3], addDays: [2, 2], diffDays: [2, 2], year: [1, 1], month: [1, 1], day: [1, 1],
@@ -54,9 +54,9 @@ describe("函数表", () => {
     first: [1, 1], last: [1, 1], flatten: [1, 1], keys: [1, 1], values: [1, 1],
   };
 
-  test("数学、字符串、日期、期间、列表五类共 43 个函数，没有输出类函数", () => {
+  test("数学、字符串、日期、期间、列表五类共 44 个函数，没有输出类函数", () => {
     assert.deepEqual([...builtinFunctions.keys()].sort(), Object.keys(expected).sort());
-    assert.equal(builtinFunctions.size, 43);
+    assert.equal(builtinFunctions.size, 44);
     for (const name of ["num", "pct", "json", "table", "column", "seriesBy", "md", "image", "SUM", "Length"]) {
       assert.equal(builtinFunctions.has(name), false, name);
     }
@@ -759,5 +759,22 @@ describe("期间函数", () => {
     assert.match(errorOf(() => run('periodStart("month", -1)', clock)).message, /期数与偏移不能是负数/);
     assert.match(errorOf(() => run('periodEnd("day", 2, -1)', clock)).message, /期数与偏移不能是负数/);
     assert.match(errorOf(() => run('addMonths("2026-01-31", 1.5)', clock)).message, /addMonths 的第 2 个参数应该是整数/);
+  });
+});
+
+describe("cast 类型转换（决策 D186）", () => {
+  test("cast(x, type) 与 SQL 风格 CAST(x AS type)", () => {
+    assert.equal(json('cast("12.5", "number") * 2'), "25");
+    assert.equal(json('CAST("12.5" AS number) * 2'), "25");
+    assert.equal(json('cast("7", "integer") + 1'), "8");
+    assert.equal(json('cast(12, "string") + "元"'), '"12元"');
+    assert.equal(json('cast(true, "string")'), '"true"');
+    assert.equal(json('cast(0, "boolean")'), "false");
+    assert.equal(json('dateFormat(cast("2026-01-02", "date"), "YYYY-MM-DD", "Asia/Shanghai")'), '"2026-01-02"');
+    assert.equal(json('cast(null, "number")'), "null");
+  });
+  test("解析不了的类型或值报 EXPR", () => {
+    assert.match(errorOf(() => run('cast("abc", "number")')).message, /cast 不能把/);
+    assert.match(errorOf(() => run('CAST("1" AS mystery)')).message, /cast 不支持目标类型/);
   });
 });

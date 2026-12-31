@@ -37,7 +37,7 @@ export const ATTRS: Readonly<Record<string, Readonly<Record<string, string>>>> =
   out: { name: "id!", type: "enum:table,json,text,file", media: "media", fields: "literal", source: "id" },
   col: { name: "id!", as: "id" },
   derive: { name: "id!", func: "enum:lag,lead,rank,denseRank,rowNumber,share,runningSum", partitionBy: "cols", orderBy: "sort", offset: "int:0" },
-  join: { left: "ref!", right: "ref!", on: "cols!", type: "enum:inner,left,outer", cardinality: "enum:one-to-one,many-to-one,one-to-many" },
+  join: { left: "ref!", right: "ref!", on: "joincols!", type: "enum:inner,left,outer", cardinality: "enum:one-to-one,many-to-one,one-to-many" },
   aggregate: { by: "cols" },
   column: { func: "enum:sum,count,countDistinct,avg,min,max,first,last!", field: "id", as: "id!", orderBy: "sort" },
   sort: { by: "sort!" },
@@ -139,6 +139,7 @@ const KIND: Readonly<Record<string, readonly [RegExp, string, string]>> = {
   ref: [new RegExp(`^${REF}$`), "引用要写成“步骤名”“步骤名.产物名”或“inputs.入参名”，只含字母、数字、下划线、点", "检查拼写；具名产物写成 步骤名.产物名"],
   refs: [new RegExp(`^${REF}$`), "引用列表用逗号分隔，每一项是“步骤名”“步骤名.产物名”或“inputs.入参名”", "写成 monthly,target 这样的列表"],
   cols: [new RegExp(`^${IDENT}$`), "列名列表用逗号分隔，每个列名以字母开头，只含字母、数字、下划线", "写成 region_code,month 这样的列表"],
+  joincols: [new RegExp(`^${IDENT}(?:=${IDENT})?$`), "关联列列表用逗号分隔，每项是「列名」（两边同名列）或「左列=右列」", "写成 project_id 或 project_id=project_code 这样的列表"],
   sort: [new RegExp(`^${IDENT}(?:\\s+(?:asc|desc))?$`), "排序键列表用逗号分隔，每个是“列名”或“列名 asc/desc”", "写成 amount desc, yoy 这样的列表"],
   fieldPath: [new RegExp(`^${ID}(?:\\.${ID}){0,2}$`), "字段路径是列名，或最多三层的 列名.字段名", "写成 data 或 out.data"],
   protoId: [/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)+$/, "协议标识是点分的小写标识，至少两段", "写成 业务域.对象.分析，例如 sales.region.summary"],
@@ -161,7 +162,7 @@ const KIND: Readonly<Record<string, readonly [RegExp, string, string]>> = {
   uri: [/^\S+$/, "地址不能为空，也不能含空白字符", "写成完整的地址，例如 https://api.example.com/v1/items"],
 };
 /** 逗号分隔的列表类型：逐项按正则校验。 */
-const LIST_KINDS: ReadonlySet<string> = new Set(["refs", "cols", "sort", "words"]);
+const LIST_KINDS: ReadonlySet<string> = new Set(["refs", "cols", "joincols", "sort", "words"]);
 
 /** 一个属性的形状说明。 */
 export interface AttrSpec {

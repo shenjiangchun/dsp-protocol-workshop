@@ -49,7 +49,7 @@ function sampleLine(table: DemoTable, row: Row): string {
 /** 数据源、表、列与样例：环境信息的主体。datasourceIds 给定时只列范围内的数据源（决策 D162）。 */
 export function catalogText(now: Date, env?: CheckEnv, datasourceIds?: readonly string[]): string {
   const lines = ["## 环境信息", "", "### 数据源与表"];
-  lines.push("数据源标识（datasource 属性）只能用下面清单里的 id，不能用别的词（例如 gaussdb、mysql 这类词不是数据源标识）。");
+  lines.push("数据源标识（datasource 属性）只能用下面清单里的 id 并原样照抄（内网可能是数字 id），不能写方言名（mysql、gaussdb、hive 等）、表名或自己编的词。");
   const allowed = datasourceIds === undefined ? undefined : new Set(datasourceIds);
   for (const ds of CONSOLE_DATASOURCES) {
     if (allowed !== undefined && !allowed.has(ds.id)) continue;
@@ -95,7 +95,7 @@ export function externalText(env?: CheckEnv): string {
  */
 export function datasourceIdsText(env: CheckEnv, datasourceIds?: readonly string[]): string {
   const allowed = datasourceIds === undefined ? undefined : new Set(datasourceIds);
-  const lines = ["### 数据源", "数据源标识（datasource 属性）只能用下面清单里的 id，不能用别的词（例如 gaussdb、mysql 这类词不是数据源标识，也不能自己编别的名字）："];
+  const lines = ["### 数据源", "数据源标识（datasource 属性）只能用下面清单里的 id 并原样照抄（内网可能是数字 id），不能用方言名（gaussdb、mysql 等）、表名或自己编别的名字："];
   for (const [id, info] of env.datasources) {
     if (allowed !== undefined && !allowed.has(id)) continue;
     const known = CONSOLE_DATASOURCES.find((ds) => ds.id === id);
@@ -229,7 +229,9 @@ export function retrievalText(items: readonly RetrievalItem[]): string {
         break;
       }
       case "relation": {
-        push(`- 可连接边 ${item.name} [数据源 ${item.datasourceId}]`);
+        const raw = item.payload === undefined || item.payload === null ? "" : JSON.stringify(item.payload);
+        const detail = raw === "" || raw === "{}" ? "" : `：${raw.slice(0, 260)}`;
+        push(`- 可连接边 ${item.name}${detail} [数据源 ${item.datasourceId}]`);
         break;
       }
       case "enum": {

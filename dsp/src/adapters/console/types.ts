@@ -39,6 +39,10 @@ export interface SessionView {
   sso?: { configured: boolean; login?: string; devLogin?: boolean; loginUrl?: string; devAccounts?: string[] };
   /** 部署形态：local 本机演示 / intranet 内网对接；决定页面文案（是否显示「演示账号」「演示环境」）。 */
   mode?: "local" | "intranet";
+  /** 会话 Cookie 名（DSP_SESSION_COOKIE，默认 dsp_session）：详情页 curl 示例按它写。 */
+  cookieName?: string;
+  /** 新建页示例问题：内网默认没有，外部演示 overlay 可提供；本机演示用内置销售/CRM 示例。 */
+  examples?: string[];
 }
 
 export interface IssueView {

@@ -30,7 +30,7 @@ export function convert(spec: AttrSpec, value: string): unknown {
     case "duration": return parseDuration(value);
     case "rate": return parseRate(value);
     case "memory": return parseMemoryMb(value);
-    case "refs": case "cols": case "words": return splitList(value);
+    case "refs": case "cols": case "joincols": case "words": return splitList(value);
     case "sort": return parseSortKeys(splitList(value));
     case "between": {
       const pair = splitList(value).map(Number);

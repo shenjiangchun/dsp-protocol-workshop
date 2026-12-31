@@ -176,7 +176,9 @@ class Parser {
           this.fail("只能调用已登记的函数：要用名字直接调用，如 sum(a, b)", this.peek(), "不能调用成员或表达式的结果，例如 a.fn(1)、f(1)(2)");
         }
         this.take();
-        node = { type: "call", callee: node.name, args: this.arguments(), line, column };
+        node = node.name.toLowerCase() === "cast"
+          ? { type: "call", callee: "cast", args: this.castArguments(node.name), line, column }
+          : { type: "call", callee: node.name, args: this.arguments(), line, column };
       } else if (this.is("?.")) {
         this.take();
         if (this.is("[")) {
@@ -193,6 +195,27 @@ class Parser {
         return node;
       }
     }
+  }
+
+  /** CAST(x AS type) 与 cast(x, type) 都收成 cast(x, "type")。 */
+  private castArguments(name: string): ExprAst[] {
+    const value = this.expression();
+    const next = this.peek();
+    if (next.kind === "ident" && next.text.toLowerCase() === "as") {
+      this.take();
+      const typeToken = this.peek();
+      if (typeToken.kind !== "ident" && typeToken.kind !== "str") this.fail("CAST 缺少目标类型：写成 CAST(x AS number) 或 CAST(x AS string)", typeToken);
+      this.take();
+      this.expect(")", `函数 ${name} 缺少右括号 ")"`);
+      return [value, { type: "string", value: typeToken.kind === "str" ? typeToken.value ?? "" : typeToken.text.toLowerCase(), line: typeToken.line, column: typeToken.column }];
+    }
+    const args: ExprAst[] = [value];
+    while (this.is(",")) {
+      this.take();
+      args.push(this.expression());
+    }
+    this.expect(")", `函数 ${name} 缺少右括号 ")"`);
+    return args;
   }
 
   private arguments(): ExprAst[] {

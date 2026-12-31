@@ -102,6 +102,7 @@ function sqlBody(step: StepNode, body: StepBodyOf<"sql">, scope: ScopeNames, ctx
     ctx.issues.push(issue);
     renderSql = broken(issue);
   }
+  const outputColumns = body.query === undefined ? [] : body.query.columns.map((col) => col.name).filter((name) => name !== "");
   return {
     kind: "sql",
     renderSql,
@@ -111,6 +112,7 @@ function sqlBody(step: StepNode, body: StepBodyOf<"sql">, scope: ScopeNames, ctx
     onTruncate: step.onTruncate,
     tables: refs.tables,
     columns: refs.columns,
+    ...(outputColumns.length === 0 ? {} : { outputColumns }),
     ...(registered?.maxRows === undefined ? {} : { datasourceMaxRows: registered.maxRows }),
     ...(registered?.requiresSqlRewrite === true ? { requiresSqlRewrite: true } : {}),
   };

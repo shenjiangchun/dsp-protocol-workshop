@@ -50,7 +50,7 @@ export function drawUser(): void {
   });
   me.replaceChildren(
     h("span", { class: "user-box" }, h("span", { class: "avatar", "aria-hidden": "true" }, current.name.slice(0, 1)), h("span", null, h("b", null, current.name), ` · ${current.title}`)),
-    notice, switcher, logout);
+    notice, local ? switcher : "", logout);
 }
 
 /** 当前登录人的头像加名字。 */

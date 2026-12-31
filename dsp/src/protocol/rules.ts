@@ -181,7 +181,7 @@ function datasourceRegistered(ctx: RuleContext): void {
   const list = registered.length === 0 ? "（本环境没有登记任何数据源）" : `（本环境登记的数据源：${registered.join("、")}）`;
   for (const step of ctx.steps) {
     if (step.tool !== "sql" || step.datasource === undefined || ctx.env.datasources.has(step.datasource)) continue;
-    fail(ctx, "DATASOURCE_REGISTERED", `步骤 "${step.id}" 用的数据源 "${step.datasource}" 未登记`, `改成已登记的数据源标识${list}`, at(step));
+    fail(ctx, "DATASOURCE_REGISTERED", `步骤 "${step.id}" 用的数据源 "${step.datasource}" 未登记`, `改成已登记的数据源标识（不能写方言名 mysql/gaussdb/hive 或表名）${list}`, at(step));
   }
 }
 

@@ -8,7 +8,7 @@ import { callsTable, statusPill } from "../calls.ts";
 import { historyList, inputForm, kv, stepList } from "../components.ts";
 import type { InputForm } from "../components.ts";
 import { debugPanel } from "../debug.ts";
-import { go, user } from "../state.ts";
+import { go, state, user } from "../state.ts";
 import { button, confirm, copyButton, errorCard, fmt, h, icon, jsonBlock, modal, riskTag, table, tag, toast, xmlBlock } from "../ui.ts";
 import type { Child } from "../ui.ts";
 import { caliberPanel } from "./caliber-panel.ts";
@@ -175,16 +175,17 @@ function exposeBody(detail: ServiceDetail): HTMLElement {
     return body;
   }
   const exampleQuery = detail.inputs.filter((param) => param.default !== undefined || param.required).map((param) => `${param.name}=${param.default ?? ""}`).join("&");
+  const cookie = state.session?.cookieName ?? "dsp_session";
   for (const expose of detail.expose) {
     const row = h("div", { class: "expose-row" });
     if (expose.kind === "api") {
       const url = `${window.location.origin}${withBase(expose.path ?? "")}${exampleQuery === "" ? "" : `?${exampleQuery}`}`;
-      const curl = `curl -b "dsp_session=<你的会话令牌>" "${url}"`;
+      const curl = `curl -b "${cookie}=<你的会话令牌>" "${url}"`;
       row.append(tag(expose.method ?? "GET", "method"), h("span", { class: "mono" }, expose.path), expose.rate === undefined ? "" : h("span", { class: "muted small" }, `限流 ${expose.rate}`), copyButton(() => curl, "复制 curl"), h("pre", { class: "code wrap small" }, curl));
     } else if (expose.kind === "mcp") {
       const args = Object.fromEntries(detail.inputs.filter((param) => param.default !== undefined).map((param) => [param.name, Number(param.default ?? "0")]));
       const rpc = JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: expose.tool, arguments: args } }, null, 2);
-      row.append(tag("MCP", "tag-mcp"), h("span", { class: "mono" }, expose.tool), copyButton(() => `curl -b "dsp_session=<你的会话令牌>" -H "Content-Type: application/json" -d '${rpc}' ${window.location.origin}${withBase("/mcp")}`, "复制调用"), h("pre", { class: "code wrap small" }, rpc));
+      row.append(tag("MCP", "tag-mcp"), h("span", { class: "mono" }, expose.tool), copyButton(() => `curl -b "${cookie}=<你的会话令牌>" -H "Content-Type: application/json" -d '${rpc}' ${window.location.origin}${withBase("/mcp")}`, "复制调用"), h("pre", { class: "code wrap small" }, rpc));
     } else {
       row.append(tag("定时", "tag-schedule"), h("span", null, expose.detail ?? ""), h("span", { class: "mono small" }, expose.cron ?? ""), expose.tz === undefined ? "" : h("span", { class: "muted small" }, expose.tz));
       if (expose.next !== undefined) row.appendChild(h("span", { class: "small next-fire" }, `下次触发 ${fmt.short(expose.next)}`));

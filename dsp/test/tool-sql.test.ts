@@ -370,6 +370,20 @@ describe("sql：渲染", () => {
   });
 });
 
+describe("sql：空结果保留列结构（决策 D186）", () => {
+  test("查询端口对 0 行结果没给列元数据时：声明式 query 用 outputColumns，手写 SQL 解析 SELECT 列表", async () => {
+    const empty = new FakeQueryPort();
+    empty.respond = () => ({ table: { columns: [], rows: [] }, elapsedMs: 1 });
+    const rt = makeRuntime({ ports: { query: empty } });
+    const declared = await sqlTool.run(makeCall(sqlStep({ outputColumns: ["project_id", "total_cost"] }), { rt }));
+    const items = (declared.products.out as Table).columns.map((c) => c.name);
+    assert.deepEqual(items, ["project_id", "total_cost"]);
+    assert.equal((declared.products.out as Table).rows.length, 0);
+    const handwritten = await sqlTool.run(makeCall(sqlStep({ renderSql: () => "SELECT t.project_id, SUM(t.cost) AS total_cost FROM t GROUP BY t.project_id", outputColumns: undefined }), { rt }));
+    assert.deepEqual((handwritten.products.out as Table).columns.map((c) => c.name), ["project_id", "total_cost"]);
+  });
+});
+
 describe("sql：契约", () => {
   test("步骤正文不是 sql 时报 TOOL", async () => {
     const step = makeStep("sql", { kind: "expr", expr: () => 1 });

@@ -63,10 +63,10 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
     </step>
 
 - from 里写上游步骤名（用它的主产物）；要取具名产物写 步骤名.产物名。算子按书写顺序执行，表达式里直接写当前表的列名。
-- 算子：join（left、right、on、type=inner|left|outer、cardinality；left、right 都写 from 里的名字，join 从这两张表重新开始，前面算子的结果不延续）。
-  cardinality 说明右表键的唯一性：一个左行最多匹配一个右行时写 many-to-one（左表多行对应右表一行）或 one-to-one（两边一一对应），
-  右表键出现重复会在运行时报错并指出键值；不写等于 one-to-many（重复键按多条匹配展开，求和会翻倍，小心）。
-  目标表、维度表这类键唯一的表都该声明 many-to-one；
+- 算子：join（left、right、on、type=inner|left|outer、cardinality；left、right 写 from 里的名字，join 从这两张表重新开始，前面算子的结果不延续）。
+  on 写两边同名的列（on="region_code"）或 左列=右列（on="project_id=project_code"），多组用逗号分隔。
+  关联键只能用环境信息明确给出的表间关系/可连接边，或两边同名的业务键；环境没给关系又需要不同名列关联时不要臆测，先澄清或说明未确认。
+  cardinality 说明右表键的唯一性：一个左行最多匹配一个右行时写 many-to-one 或 one-to-one；右表键重复会报错并指出键值；不写等于 one-to-many（重复键按多条匹配展开，求和会翻倍）。
   aggregate（by 是分组列；每个 column 写 func、field、as；func：sum、count、countDistinct、avg、min、max、first、last）、
   derive（新增一列）、filter（保留让表达式为真的行）、select（取列并可改名，用 <col name as/>）、sort（by="列 desc, 列"）、
   limit（count、offset 只能是写死的整数：要按入参取前 N 名，在 sql 步骤里用 having 或 <take>，或者先派生名次再用 filter）、
@@ -77,7 +77,7 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
   例如 <derive name="rnk" func="rank" orderBy="amount desc"/>。
 - 表达式语法：+ - * / %、比较 == != > >= < <=、并且 &&、或者 ||、非 !、合并 ??、三元 条件 ? 甲 : 乙；字符串用单引号或双引号；空值写作 null；
   入参写 inputs.名。带 < > && 的表达式写在 CDATA 里。
-- 函数：round(x, 位数)、abs、floor、ceil、coalesce、len、upper、lower、trim、substr(s, start, length)（start 从 1 起，与 SQL 一致）、replace、includes、startsWith、endsWith、concat、
+- 函数：round(x, 位数)、abs、floor、ceil、coalesce、cast(x, "number") 或 CAST(x AS number)（类型：number、integer、string、boolean、date）、len、upper、lower、trim、substr(s, start, length)、replace、includes、startsWith、endsWith、concat、
   date、dateFormat(时刻, "YYYY-MM")、addDays、addMonths、diffDays、year、month、day、periodStart、periodEnd。
 - 相对时间的边界用 periodStart、periodEnd 算，每次调用时按当次时间求值：
   periodStart("month", 6) 是近 6 个完整月的第一天，periodEnd("month", 6) 是结束后的第一天（不含）；
@@ -119,7 +119,7 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
     <sheets><sheet name="汇总" from="summary" columns="region_code:大区,amount:销售额,yoy:同比" formats="amount:#,##0,yoy:0.0%"/></sheets>
 
 - png、svg 的 <template> 是图表选项（JSON）：xAxis.data 与 series 里的数据写成
-  {{ seriesBy(步骤名, "类目列", "值列", "系列列").categories }} 与 {{ seriesBy(…).series }}，图类型只支持 line、bar、pie、scatter；
+  {{ seriesBy(步骤名, "类目列", "值列", "系列列").categories }} 与 {{ seriesBy(…).series }}（步骤名不加引号），图类型只支持 line、bar、pie、scatter；
   宽高用 <opt name="width" value="1280"/><opt name="height" value="640"/>。产物 type="file"。
 - pdf 由 md 或 html 转换：加一个 render 步骤 to="pdf" from="产出 md/html 的步骤"，可配 <opt name="pageSize" value="A4"/>、<opt name="orientation" value="portrait"/>。
   docx、pptx 同样由 md/html 文本转成文档或演示稿。
@@ -227,11 +227,11 @@ export const QUERY_REFERENCE = `## sql 步骤：用 <query> 声明要什么，SQ
       </query>
     </step>
 
-- from：表名，只能查一张表。多张表的数据分成几步各查各的，再用 formula 的 join 关联。
+- from：表名，只能查一张表；sql 步骤的 datasource 属性照抄环境信息里的数据源标识（如 dw_sales；内网可能是数字 id），不能写方言名或表名。多张表分成几步各查各的，再用 formula 的 join 关联。
 - dim：分组列，写表里的列名。
 - bucket：把日期列按粒度归并后当作分组列：<bucket name="month" of="activity_date" grain="month"/>，grain 是 day、month、year。
 - agg：聚合列。func 是 sum、count、countDistinct、avg、min、max；name 是输出列名；field 是被聚合的列——
-  name 与列同名时可以省略 field（<agg func="sum" name="sales_amt"/>）；count 不写 field 是计数（COUNT(*)）。
+  name 与列同名时可以省略 field（<agg func="sum" name="sales_amt"/>）；name 与列名不同时必须写 field（<agg func="sum" name="total" field="sales_amt"/>）；count 不写 field 是计数（COUNT(*)）。
   要聚合一个算式，把表达式写在正文里：<agg func="sum" name="gross">qty * price</agg>，条件计数写 <agg func="sum" name="web_cnt">channel == "官网" ? 1 : 0</agg>。
   表达式里只能用这张表的列和 inputs.名。
 - win：窗口列，func 是 rank、denseRank、rowNumber、lag、lead、runningSum、share。lag、lead、runningSum、share 用 of 指向一个聚合列。

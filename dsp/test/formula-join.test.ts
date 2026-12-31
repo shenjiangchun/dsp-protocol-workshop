@@ -370,3 +370,14 @@ describe("join: 协议的 cardinality 声明进计划（决策 D176）", () => {
     assert.equal(planOp.cardinality, "many-to-one");
   });
 });
+
+test("join: on 支持「左列=右列」关联不同名列（决策 D186）", () => {
+  const left = tableFromRows([{ project_id: "p1", amount: 10 }, { project_id: "p2", amount: 20 }]);
+  const right = tableFromRows([{ project_code: "p1", dept_name: "研发" }, { project_code: "p2", dept_name: "市场" }]);
+  const result = runJoin(left, { op: "join", with: right, as: "apply", on: ["project_id=project_code"], kind: "left" }, evalExpr, noBase);
+  deepEqual(result.columns.map((c) => c.name), ["project_id", "amount", "dept_name"]);
+  deepEqual(result.rows, [
+    { project_id: "p1", amount: 10, dept_name: "研发" },
+    { project_id: "p2", amount: 20, dept_name: "市场" },
+  ]);
+});

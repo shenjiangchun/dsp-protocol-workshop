@@ -25,7 +25,7 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
 
 - id 是点分的小写标识，至少两段，如 sales.region.summary、crm.activity.monthly：每段以小写字母开头，只含小写字母、数字、下划线；不能用大写、连字符、空格（Sales.Summary、sales-region 都不行）；整个 id 控制在 64 个字符以内。新建服务时自己起一个；修改已有服务时保持原 id。
 - meta：name 必填；description、tags 可选；risk 可选（low、internal、secret、confidential），只能上调。
-- 其余所有 id（步骤、产物、入参、列的输出名）：字母开头，只含字母、数字、下划线，最长 64 个字符；不能用连字符、点、空格（customer-rank ✗，customer_rank ✓）。
+- 其余所有 id（步骤、产物、入参、列的输出名）：字母开头，只含字母、数字、下划线，最长 64 字符；不能用连字符、点、空格（customer-rank ✗，customer_rank ✓）。
 - 接口路径、说明、标签的属性值里不能出现 < 和 &。
 
 ## 入参 <inputs>
@@ -35,9 +35,9 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
     <param name="keyword" type="string" label="关键字"/>
 
 - type：string、number、integer、boolean、date、daterange、enum。
-- 不写 required 就是可以不传；不写 default 时调用方不传就是空值（null）。整数、小数用 range 限制范围，格式是 "下界,上界"。
+- 不写 required 就可以不传；不写 default 时调用方不传为空（null）。整数、小数用 range="下界,上界"。
 - enum 要写 source，指向语义层里登记的维度（环境信息里会给出可用的维度）。
-- 入参是接口的契约：后面所有的筛选、数量都从入参来，不要写死用户给出的数——用户说“近 12 个月”就声明一个 months 入参、默认 12。
+- 入参是接口契约：筛选、数量都从入参来，不写死用户给的数——说“近 12 个月”就声明 months 入参、默认 12。
 
 ## 文件入参（type="file"）
 
@@ -63,7 +63,7 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
     </step>
 
 - from 里写上游步骤名（用它的主产物）；要取具名产物写 步骤名.产物名。算子按书写顺序执行，表达式里直接写当前表的列名。
-- 算子：join（left、right、on、type=inner|left|outer、cardinality；left、right 写 from 里的名字，join 从这两张表重新开始，前面算子的结果不延续）。
+- 算子：join（left、right、on、type=inner|left|outer、cardinality；left、right 写 from 里的名字，join 从这两张表重新开始，前面的结果不延续）。
   on 写两边同名的列（on="region_code"）或 左列=右列（on="project_id=project_code"），多组用逗号分隔。
   关联键只能用环境信息明确给出的表间关系/可连接边，或两边同名的业务键；环境没给关系又需要不同名列关联时不要臆测，先澄清或说明未确认。
   cardinality 说明右表键的唯一性：一个左行最多匹配一个右行时写 many-to-one 或 one-to-one；右表键重复会报错并指出键值；不写等于 one-to-many（重复键按多条匹配展开，求和会翻倍）。
@@ -79,13 +79,7 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
   入参写 inputs.名。带 < > && 的表达式写在 CDATA 里。
 - 函数：round(x, 位数)、abs、floor、ceil、coalesce、cast(x, "number") 或 CAST(x AS number)（类型：number、integer、string、boolean、date）、len、upper、lower、trim、substr(s, start, length)、replace、includes、startsWith、endsWith、concat、
   date、dateFormat(时刻, "YYYY-MM")、addDays、addMonths、diffDays、year、month、day、periodStart、periodEnd。
-- 相对时间的边界用 periodStart、periodEnd 算，每次调用时按当次时间求值：
-  periodStart("month", 6) 是近 6 个完整月的第一天，periodEnd("month", 6) 是结束后的第一天（不含）；
-  第三个参数 offset 是整个窗口再往前挪几期（期数，不是往前第几个窗口）：periodStart("month", 12, 1) 只比 periodStart("month", 12) 早一个月；
-  第四个参数 false 表示把还没走完的当前期算进来：periodStart("year", 1, 0, false) 是今年的第一天，取年份就写 dateFormat(periodStart("year", 1, 0, false), "YYYY")。
-  不要写 ctx.now：引用了时钟的结果不能缓存。
-  要“前一个 N 个月”这一段（同比的基数），offset 就写 N：periodStart("month", inputs.months, inputs.months) 到 periodStart("month", inputs.months)；
-  等价的写法是把期数翻倍：periodStart("month", inputs.months * 2) 到 periodStart("month", inputs.months)。
+- 相对时间边界用 periodStart、periodEnd 算，每次调用时按当次时间求值：periodStart("month", 6) 是近 6 个完整月第一天，periodEnd("month", 6) 是结束后第一天（不含）；第三个参数 offset 把窗口往前挪几期（periodStart("month", 12, 1) 只早一个月）；第四个参数 false 算进当前期（periodStart("year", 1, 0, false) 是今年第一天）。同比基数把 offset 写成 N 或期数翻倍。不要写 ctx.now：引用了时钟的结果不能缓存。
 
 ## 调用另一个服务
 
@@ -98,9 +92,9 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
 - <call> 的 id 是被调服务的标识；版本定位二选一，**必须写且只能写一个**：
   · alias="stable"：跟随当前生效版本（唯一的内置别名；别的别名只有平台登记过才能用）；
   · version="1"：固定版本号，写纯整数（1，不是 "1" 也不是 v1）。
-  alias 是平台版本别名，不是这一步的本地名字。alias="rosterCall" ✗；version="1" alias="r" ✗；只有 alias="stable" 或 version="1" ✓。
-- 下游用 from="summary.items" 取它的输出。只能调用环境信息里列出的、已经生效的服务。
-- 能用 sql / query 直接算出来的需求，不要为了复用已有服务再包一层 protocol 步骤；确实要复用（例如已有服务接收文件入参）才调用。
+  alias 是平台版本别名，不是本地名字；只能写 alias="stable" 或 version="1"。
+- 下游用 from="summary.items" 取输出；只能调用环境里列出的已生效服务。
+- 能用 sql / query 直接算的，不要为复用已有服务再包一层 protocol；确实要复用（如已有服务接收文件入参）才调用。
 
 ## render 步骤：把结果做成文件（“能用的工具”里有 render 才可用）
 
@@ -121,8 +115,7 @@ export const PROTOCOL_REFERENCE = `## 协议的骨架
 - png、svg 的 <template> 是图表选项（JSON）：xAxis.data 与 series 里的数据写成
   {{ seriesBy(步骤名, "类目列", "值列", "系列列").categories }} 与 {{ seriesBy(…).series }}（步骤名不加引号），图类型只支持 line、bar、pie、scatter；
   宽高用 <opt name="width" value="1280"/><opt name="height" value="640"/>。产物 type="file"。
-- pdf 由 md 或 html 转换：加一个 render 步骤 to="pdf" from="产出 md/html 的步骤"，可配 <opt name="pageSize" value="A4"/>、<opt name="orientation" value="portrait"/>。
-  docx、pptx 同样由 md/html 文本转成文档或演示稿。
+- pdf 由 md/html 转：加 render 步骤 to="pdf" from="产出 md/html 的步骤"，可配 <opt name="pageSize" value="A4"/>、<opt name="orientation" value="portrait"/>；docx、pptx 同样由 md/html 转。
 - <outputs> 里写 <output name="report" from="report.report"/>：接口返回 JSON，里面是正文（或文件的取回地址与句柄）。
   要让调用方直接拿到结果时，在 <api> 上写 returns="report"（指向这个输出），并按产物选交付方式：
   md、txt 这类正文写 as="content"，接口直接返回正文；csv、xlsx 等文件、用户要“下载”时写 as="download"，接口直接给文件（响应是跳转到文件地址，浏览器与命令行客户端会跟着拿到文件）。
@@ -145,7 +138,7 @@ sql 与 formula 都表达不了的计算（复杂的循环、分支、加权算�
     </step>
 
 - <in name="…" from="…"/> 声明入参：from 指向的表格按行数组传进来；code 写 export default async function ({ 入参名 }) { return { out: … }; }。
-- 返回值按 <out> 的声明校验：type 是 json、text、table、file 之一；fields 用 "名:类型" 列表声明 json 的字段（类型写 number、string、boolean、object、array）。
+- 返回值按 <out> 校验：type 为 json、text、table、file；fields 用 "名:类型" 声明 json 字段（number、string、boolean、object、array）。
 - lang 只能写 javascript；capabilities 写 compute 或留空。脚本在隔离沙箱里执行，拿不到文件系统与网络，超时按 timeout 算。
 - 含 script 步骤的服务激活需要第二个人确认。
 
@@ -160,10 +153,10 @@ sql 与 formula 都表达不了的计算（复杂的循环、分支、加权算�
 {{/each}}]]></prompt>
     </step>
 
-- prompt 的语法与 render 的 template 相同：{{ 表达式 }} 与 {{#each 步骤名}} 逐行循环；一次调用生成整段文本。
+- prompt 语法同 render 的 template：{{ 表达式 }} 与 {{#each 步骤名}}；一次调用生成整段文本。
 - 产物 type="text"（或 json、file）。产物只能进 outputs 或 render 的模板。
 - 机密（confidential）服务不能写 llm 步骤；含 llm 步骤的服务不缓存，激活需要第二个人确认。
-- 没有大模型的表格数据就别用 llm：能在 sql、formula 里算的（汇总、排名、格式化）都不是生成式需求。
+- 能在 sql、formula 里算的（汇总、排名、格式化）别用 llm。
 
 ## http 步骤：调外部接口（“能用的工具”里有 http 才可用）
 
@@ -182,7 +175,7 @@ sql 与 formula 都表达不了的计算（复杂的循环、分支、加权算�
     <step id="pick" tool="expr" from="rate"><expr><![CDATA[ [{ date: rate.date, rate: rate.rates.CNY }] ]]></expr></step>
 
   <outputs> 与下游步骤用 from="pick"。JSON 产物不是表格：formula 的 from 不能直接接它，unnest 只作用在表格上。
-- 只能是只读的 GET 请求；地址不在放行前缀里、或环境里没有 http 时做不了，在说明里讲清楚。
+- 只读 GET；地址不在放行前缀或环境里没有 http 时做不了，在说明里讲清。
 
 ## 输出 <outputs>
 
@@ -201,7 +194,7 @@ from 指向产出这张表的步骤（或它的具名产物）。一个服务通
 - 只暴露用户要的方式：没提到给大模型、智能体用，就不写 <mcp>；没提到定时、每天几点，就不写 <schedule>。
 - 风险为 confidential（机密）的服务不能有 <expose>，只能在控制台里用。
 - <policies cacheTtl="5m"/> 是缓存时长（ms、s、m、h、d）。用户没说要缓存就不写。
-- 页面上没有手工输入 SQL 的地方：一切查数都写成协议，在右侧调试面板用入参试运行。试运行通过的表格结果我会作为「试运行结果样例」附在回复里（涉及秘密/机密列时不附值，让用户去调试面板看）。
+- 一切查数都写成协议，不要写手工 SQL；试运行表格结果作为「试运行结果样例」附在回复里（秘密/机密列不附值）。
 
 ## 验收用例 <tests>
 

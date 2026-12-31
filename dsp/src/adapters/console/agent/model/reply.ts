@@ -119,6 +119,7 @@ function questionsOf(raw: unknown): ClarifyQuestion[] {
     const kind = record.kind === "multi" || record.kind === "text" ? record.kind : "single";
     const required = record.required === true;
     const reason = typeof record.reason === "string" ? record.reason : undefined;
+    const purpose = record.purpose === "confirm" ? "confirm" : record.purpose === "clarify" ? "clarify" : undefined;
     if (id === "" || question === "") continue;
     const options = Array.isArray(record.options)
       ? record.options.filter((option): option is Record<string, unknown> => typeof option === "object" && option !== null).map((option) => ({
@@ -127,7 +128,7 @@ function questionsOf(raw: unknown): ClarifyQuestion[] {
           ...(typeof option.description === "string" ? { description: option.description } : {}),
         }))
       : undefined;
-    out.push({ id, question, kind, ...(options === undefined ? {} : { options }), required, ...(reason === undefined ? {} : { reason }) });
+    out.push({ id, question, kind, ...(options === undefined ? {} : { options }), required, ...(reason === undefined ? {} : { reason }), ...(purpose === undefined ? {} : { purpose }) });
     if (out.length >= 3) break;
   }
   return out;

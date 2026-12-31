@@ -37,5 +37,8 @@ export function parseDraft(value: unknown): Draft {
   const answers = parseAnswers(raw?.answers);
   if (answers !== undefined) draft.answers = answers;
   if (typeof raw?.clarifyRounds === "number" && Number.isInteger(raw.clarifyRounds) && raw.clarifyRounds >= 0) draft.clarifyRounds = raw.clarifyRounds;
+  // 意图确认（D187）：等待确认状态与待确认的原始诉求随草稿往返
+  if (raw?.awaitingGenerateConfirm === true) draft.awaitingGenerateConfirm = true;
+  if (str(raw?.pendingRequest) !== undefined) draft.pendingRequest = str(raw?.pendingRequest);
   return draft;
 }

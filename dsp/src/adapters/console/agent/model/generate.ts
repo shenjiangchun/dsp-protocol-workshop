@@ -61,6 +61,8 @@ export interface GenerateOptions {
   inspect?: (xml: string) => Promise<string[]>;
   /** 最多让它改几轮；默认 3。 */
   maxRepairs?: number;
+  /** 用户已确认要生成（决策 D187）：确认轮不再把载有确认问题的回复当成追问。 */
+  confirmed?: boolean;
   signal?: AbortSignal;
   /** 生成过程的进度回调：模型正文增量、阶段、每轮的协议。给页面流式展示用。 */
   onProgress?: (event: ProgressEvent) => void;
@@ -161,7 +163,9 @@ export async function generate(options: GenerateOptions): Promise<GenerateResult
       options.signal,
     );
     if (cancelled()) throw new DspError({ code: "CONFLICT", message: "对话已被取消", hint: "需要的话重新发送" });
-    const parsed = parseReply(result.text);
+    let parsed = parseReply(result.text);
+    // 确认问题（D187）这一轮绝不带协议：即使模型多写了 xml，也按“先确认、不生成”处理，不编译、不试运行
+    if (options.confirmed !== true && parsed.meta?.questions?.some((question) => question.purpose === "confirm") === true) parsed = { ...parsed, xml: undefined };
     if (parsed.xml === undefined) {
       const current = record(round, result, parsed, { errors: NONE, warnings: NONE });
       rounds.push(current);

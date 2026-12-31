@@ -7,8 +7,6 @@
 import { DspError } from "../../../../core/errors.ts";
 import type { Issue } from "../../../../core/errors.ts";
 import { createCompiler } from "../../../../adapters/compiler.ts";
-import type { Product } from "../../../../core/types.ts";
-import type { Table } from "../../../../core/table.ts";
 import type { CompleteResult, MessagesClient, ModelGatewayFailure } from "../../../../platform/ports.ts";
 import { allSteps } from "../../../../protocol/graph.ts";
 import { ruleOf } from "../../../../protocol/model.ts";
@@ -30,7 +28,10 @@ import { generate } from "./generate.ts";
 import type { Completer, GenerateResult, ProgressEvent } from "./generate.ts";
 import { systemPrompt } from "./prompt.ts";
 import type { PromptStyle } from "./reference.ts";
-import { historyEntry } from "./reply.ts";
+import { historyEntry, parseReply } from "./reply.ts";
+import { CONFIRMED_NOTE, DECLINED_NOTE, FORCED_NOTE, clearIntentDraft, confirmDecisionOf, confirmGate, hasConfirmQuestion, looksLikeInfoQuestion, normalizeConfirmQuestions } from "./intent.ts";
+import { dryRun, sampleText } from "./probe.ts";
+import type { DryRun } from "./probe.ts";
 
 export interface ModelAgentOptions {
   client: MessagesClient;
@@ -72,10 +73,7 @@ const THINKING_MAX_TOKENS = 12000;
 /** 空数组常量：避免每次调用都新建。 */
 const NO_HISTORY: HistoryEntry[] = [];
 const NONE: string[] = [];
-const NO_ISSUE: Issue[] = [];
 const NONE_STALE: StaleTest[] = [];
-/** 结果可疑之处最多列几条。 */
-const MAX_NOTES = 6;
 /** 两份协议只差排版空白（缩进、换行、属性间的空格）：视为没有改动；字符串与正文里的空白参与比较（决策 D175）。 */
 const sameProtocol = (a: string, b: string): boolean => {
   const ca = canonicalXml(a);
@@ -150,77 +148,6 @@ async function targetOf(state: ConsoleState, id: string | undefined): Promise<Ta
   if (service === undefined) return undefined;
   const latest = latestOf(await state.runtime.registry.listVersions(service.id));
   return { id: service.id, name: service.name, version: latest?.version ?? 0, xml: latest?.xml };
-}
-
-/** 一次试运行的结论：拦得住的问题，和跑通了但结果可疑的地方。 */
-interface DryRun {
-  xml: string;
-  issues: Issue[];
-  notes: string[];
-  /** 跑通时的产物（决策 D160：表格结果作为样例附在回复里，机密/秘密级不附）。 */
-  outputs?: Record<string, Product>;
-}
-
-const isEmpty = (value: unknown): boolean => value === null || value === undefined || value === "";
-
-/**
- * 跑通了但结果可疑：输出里整列都是空值，或者一行都没有。编译器看不出这类问题——
- * 只取了当期一期时 lag 取不到上一期、分组之后引用了被聚合掉的列、关联键对不上，跑出来都是整列为空。
- */
-function suspectNotes(xml: string, outputs: Record<string, Product>): string[] {
-  const notes: string[] = [];
-  const seen: unknown[] = [];
-  for (const [name, product] of Object.entries(outputs)) {
-    if (product.type !== "table" || seen.includes(product.value)) continue;
-    seen.push(product.value);
-    const table = product.value as Table;
-    if (table.rows.length === 0) {
-      notes.push(`输出 ${name} 用默认入参试运行出来是 0 行`);
-      continue;
-    }
-    for (const column of table.columns) {
-      if (table.rows.every((row) => isEmpty(row[column.name]))) notes.push(`输出 ${name} 的列 ${column.name} 在所有行里都是空值`);
-    }
-  }
-  return notes.slice(0, MAX_NOTES);
-}
-
-/** 用默认入参试运行：编译过了不等于跑得通，跑得通也不等于结果对。调试运行不写调用记录。 */
-async function dryRun(state: ConsoleState, xml: string, principal?: Principal): Promise<DryRun> {
-  // 试运行身份（决策 D167）：页面创建流程用登录用户的身份试运行，权限判定与页面「调试」一致；没给按 owner debug 兜底（本机演示）
-  const result = await state.runtime.runDebug({ xml, inputs: {}, ...(principal === undefined ? {} : { principal }) });
-  if (result.status === "ok") return { xml, issues: NO_ISSUE, notes: suspectNotes(xml, result.outputs), outputs: result.outputs };
-  if (result.status === "invalid") {
-    return { xml, issues: result.issues.length > 0 ? result.issues : [{ code: "INPUT", message: "用默认入参调用时入参校验没通过", hint: "给每个入参写默认值，或者去掉 required" }], notes: NONE };
-  }
-  if (result.status === "cancelled") return { xml, issues: NO_ISSUE, notes: NONE };
-  const error = result.trace?.error;
-  return {
-    xml,
-    issues: [{ code: (error?.code ?? "TOOL") as Issue["code"], message: error?.message ?? "试运行失败", ...(error?.hint === undefined ? {} : { hint: error.hint }), ...(error?.stepId === undefined ? {} : { stepId: error.stepId }) }],
-    notes: NONE,
-  };
-}
-
-/**
- * 试运行结果的样例（决策 D160）：表格给前 3 行；文件与文本只报产物类型。超过 600 字截断。
- * 这是给调用方看的数据，不进提示词，也不会被模型回传（机密/秘密级的协议不附，只在调试面板看）。
- */
-function sampleText(outputs: Record<string, Product>): string | undefined {
-  const lines: string[] = [];
-  for (const [name, product] of Object.entries(outputs)) {
-    if (product.type !== "table") {
-      lines.push(`- ${name}：${product.type === "file" ? "文件产物" : "文本/JSON 产物"}`);
-      continue;
-    }
-    const table = product.value as Table;
-    const head = table.columns.map((column) => column.name).join("、");
-    const rows = table.rows.slice(0, 3).map((row) => table.columns.map((column) => String(row[column.name] ?? "")).join("、"));
-    lines.push(`- ${name}：${table.rows.length} 行（列：${head}）`);
-    if (rows.length > 0) lines.push(...rows.map((row) => `    ${row}`));
-  }
-  const text = lines.join("\n");
-  return lines.length === 0 ? undefined : `试运行结果样例（默认入参，前 3 行）：\n${text}`.slice(0, 600);
 }
 
 /** 视图里与协议无关的那几样：回复、做了什么、没做什么、历史。 */
@@ -304,6 +231,27 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
 
     const current = draft.xml ?? target?.xml;
     const note = target === undefined ? "这是之前一起写的草稿，还没保存；在它的基础上改。" : `这是「${target.name}」的最新版本（v${target.version}）；保持它的 id，只改要求里说到的地方。`;
+    // 意图确认（D187）：等待确认状态下认用户选的是“生成”还是“不用”，也认用户直接打的文字
+    const awaitingConfirm = draft.awaitingGenerateConfirm === true;
+    const decision = awaitingConfirm ? confirmDecisionOf(text, draft.answers) : undefined;
+    const confirmedGenerate = decision === "yes";
+    const declinedGenerate = decision === "no";
+    const queryText = awaitingConfirm && decision !== undefined ? (draft.pendingRequest ?? text) : text;
+    // 明显的信息询问（D187）：没有当前草稿、也没在回答澄清时，直接给确认卡片，不调模型、不编译、不试运行
+    const hasAnswers = draft.answers !== undefined && Object.keys(draft.answers).length > 0;
+    if (!confirmedGenerate && !declinedGenerate && current === undefined && !hasAnswers && looksLikeInfoQuestion(text)) {
+      const gate = confirmGate(text);
+      const gateHistory = [...history, historyEntry("user", text, 500), historyEntry("agent", gate.reply)].slice(-MAX_HISTORY);
+      return {
+        status: "confirm_generate",
+        questions: gate.questions,
+        reply: gate.reply,
+        draft: { ...clearIntentDraft(draft), mods: {}, clarifyRounds: draft.clarifyRounds ?? 0, awaitingGenerateConfirm: true, pendingRequest: text, history: gateHistory },
+        understood: [],
+        missed: [],
+        suggestions: [],
+      };
+    }
     // 数据源范围（决策 D162）：检索、环境信息、编译校验都收口到范围内；换范围由页面显式操作并清空草稿
     const range = draft.datasourceIds;
     const allIds = [...state.env.datasources.keys()];
@@ -313,7 +261,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     const retrieval = state.retrieval;
     if (retrieval !== undefined && retrieval.available()) {
       try {
-        const result = await retrieval.retrieve({ query: text, datasourceIds: range ?? allIds, topK: 10 });
+        const result = await retrieval.retrieve({ query: queryText, datasourceIds: range ?? allIds, topK: 10 });
         const allowed = new Set(range ?? allIds);
         retrievalSection = retrievalText(result.items.filter((item) => allowed.has(item.datasourceId)));
       } catch {
@@ -322,17 +270,40 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     } else {
       retrievalFallback = true;
     }
-    // 澄清（决策 D163）：answers 回传、澄清轮次上限 3——超了必须直接给协议
-    const forced = (draft.clarifyRounds ?? 0) >= 3;
+    // 澄清（决策 D163）：answers 回传、澄清轮次上限 3——超了必须直接给协议；确认轮不占澄清轮次、也不吃这条强制（D187）
     const answersText = draft.answers === undefined || Object.keys(draft.answers).length === 0
       ? ""
-      : `\n\n用户对上一轮澄清问题的回答：\n${Object.entries(draft.answers).map(([id, value]) => `- ${id}：${Array.isArray(value) ? value.join("、") : value}`).join("\n")}`;
+      : `\n\n${awaitingConfirm ? "用户对上一轮确认问题的回答" : "用户对上一轮澄清问题的回答"}：\n${Object.entries(draft.answers).map(([id, value]) => `- ${id}：${Array.isArray(value) ? value.join("、") : value}`).join("\n")}`;
+    const answeredClarify = !awaitingConfirm && !confirmedGenerate && !declinedGenerate && draft.answers !== undefined && Object.keys(draft.answers).length > 0;
+    const forced = answeredClarify && (draft.clarifyRounds ?? 0) >= 3;
+    // 环境信息：检索命中了用召回资产（替代全量清单）；没命中或不可用回退全量目录（决策 D161/D164/S10）
+    const environment = [retrievalSection !== "" ? `${retrievalSection}\n\n${datasourceIdsText(state.env, range)}\n\n${dimensionText()}\n\n${externalText(state.env)}` : (state.catalog === undefined ? catalogText(state.now(), state.env, range) : await state.catalog(state.now(), range)), toolText(state.env), await servicesText(state)].join("\n");
+    // 用户选了“不用，只是问一下”（D187）：只调一次模型做文字回答，不走生成/编译/试运行
+    if (declinedGenerate) {
+      const answerRequest = turnText({
+        environment,
+        ...(current === undefined ? {} : { current: { xml: current, note } }),
+        history,
+        message: `${text}${answersText}${DECLINED_NOTE}`,
+      });
+      const result = await complete([{ role: "user", content: answerRequest }], undefined, undefined, signal);
+      const parsed = parseReply(result.text);
+      const reply = parsed.prose === "" ? "好的，这次不生成数据服务。" : parsed.prose;
+      const declinedHistory = [...history, historyEntry("user", text, 500), historyEntry("agent", reply)].slice(-MAX_HISTORY);
+      return {
+        reply: `${reply}${retrievalFallback ? "\n\n（语义检索不可用，已按全量目录回答。）" : ""}`,
+        draft: { ...clearIntentDraft(draft), mods: {}, history: declinedHistory },
+        understood: [],
+        missed: [],
+        suggestions: suggestFor(undefined),
+      };
+    }
+    const intentNote = confirmedGenerate ? CONFIRMED_NOTE : forced ? FORCED_NOTE : "";
     const request = turnText({
-      // 环境信息：检索命中了用召回资产（替代全量清单）；没命中或不可用回退全量目录（决策 D161/D164/S10）
-      environment: [retrievalSection !== "" ? `${retrievalSection}\n\n${datasourceIdsText(state.env, range)}\n\n${dimensionText()}\n\n${externalText(state.env)}` : (state.catalog === undefined ? catalogText(state.now(), state.env, range) : await state.catalog(state.now(), range)), toolText(state.env), await servicesText(state)].join("\n"),
+      environment,
       ...(current === undefined ? {} : { current: { xml: current, note } }),
       history,
-      message: text + answersText + (forced ? "\n\n（此前已经澄清过 3 轮，这一轮必须直接给出完整协议；还没确认的地方写进 notDone。）" : ""),
+      message: text + answersText + intentNote,
     });
     // 编译之外再守一条：这个服务已有的验收用例会原样带过来，步骤 id 被改名它们就跑不了。用户没要求改步骤名，让模型改回去
     // 数据源范围收口（决策 D162）：有范围时用范围过滤后的校验环境编译——范围外的数据源与表直接「未登记」拒绝
@@ -387,7 +358,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
       ...await idClash(xml),
       ...await cacheNote(xml),
     ];
-    const generation: GenerateResult = await generate({ complete, request, compile, run, inspect, maxRepairs: options.maxRepairs, ...(onProgress === undefined ? {} : { onProgress }), ...(signal === undefined ? {} : { signal }) });
+    const generation: GenerateResult = await generate({ complete, request, compile, run, inspect, maxRepairs: options.maxRepairs, ...(confirmedGenerate ? { confirmed: true } : {}), ...(onProgress === undefined ? {} : { onProgress }), ...(signal === undefined ? {} : { signal }) });
     const final = generation.final;
     const done = final.meta?.done ?? NONE;
     const notDone = final.meta?.notDone ?? NONE;
@@ -395,14 +366,28 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     const nextHistory = [...history, historyEntry("user", text, 500), historyEntry("agent", summary)].slice(-MAX_HISTORY);
     const retrievalNote = retrievalFallback ? "（语义检索不可用，已按全量目录生成。）" : "";
 
-    // 澄清（决策 D163）：模型要补充信息且没给出协议 → need_input，先问不猜；澄清轮次超限时不拦
+    // 意图确认（D187）：模型给出确认卡片且没有协议 → confirm_generate；不占澄清轮次，也不被 forced 绕过
     const questions = final.meta?.questions ?? [];
-    if (final.xml === undefined && questions.length > 0 && !forced) {
+    const wantsConfirm = hasConfirmQuestion(questions);
+    if (final.xml === undefined && questions.length > 0 && wantsConfirm && !confirmedGenerate) {
+      return {
+        status: "confirm_generate",
+        questions: normalizeConfirmQuestions(questions),
+        reply: `${final.prose === "" ? "需要先确认一下：是否要根据你当前的诉求生成数据服务？" : final.prose}${retrievalNote === "" ? "" : `\n\n${retrievalNote}`}`,
+        draft: { ...clearIntentDraft(draft), mods: {}, clarifyRounds: draft.clarifyRounds ?? 0, awaitingGenerateConfirm: true, pendingRequest: text, history: nextHistory },
+        understood: done,
+        missed: notDone,
+        suggestions: [],
+      };
+    }
+
+    // 澄清（决策 D163）：模型要补充信息且没给出协议 → need_input，先问不猜；澄清轮次超限时不拦
+    if (final.xml === undefined && questions.length > 0 && !wantsConfirm && !forced) {
       return {
         status: "need_input",
         questions,
         reply: `${final.prose === "" ? "还差一点信息，先确认几件事：" : final.prose}${retrievalNote === "" ? "" : `\n\n${retrievalNote}`}`,
-        draft: { ...draft, mods: {}, answers: {}, clarifyRounds: (draft.clarifyRounds ?? 0) + 1, history: nextHistory },
+        draft: { ...clearIntentDraft(draft), mods: {}, clarifyRounds: (draft.clarifyRounds ?? 0) + 1, history: nextHistory },
         understood: done,
         missed: notDone,
         suggestions: [],
@@ -410,10 +395,11 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
     }
 
     if (final.xml === undefined) {
-      // 模型判断做不了，或者没写出协议
+      // 模型判断做不了、只是回答，或者没写出协议
+      const fallback = confirmedGenerate ? "好的，我按确认的需求来生成，但这次没有拿到完整协议，请再发一次或把要求说得更具体些。" : "我这次没有生成协议。";
       return {
-        reply: `${final.prose === "" ? "我这次没有生成协议。" : final.prose}${retrievalNote === "" ? "" : `\n\n${retrievalNote}`}`,
-        draft: { ...draft, mods: {}, history: nextHistory },
+        reply: `${final.prose === "" ? fallback : final.prose}${retrievalNote === "" ? "" : `\n\n${retrievalNote}`}`,
+        draft: { ...clearIntentDraft(draft), mods: {}, history: nextHistory },
         understood: done,
         missed: notDone,
         suggestions: suggestFor(undefined),

@@ -82,6 +82,10 @@ describe("提示词", () => {
     assert.match(prompt, /完全看不出要什么数据时[^\n]*不要猜着写协议/);
     // 比值的分子分母要各自取到数（评测第十二轮的 c16：只有当期一段数据，模型硬凑出了同比增长率）
     assert.match(prompt, /分子和分母要各自真的取到数：同比、环比先照示例多取一段、拿到对比期的数，再相除/);
+    // 意图确认（D187）：未明确要求生成时先确认，确认后再生成；现状询问直接回答
+    assert.match(prompt, /只是询问信息[^\n]*先用第 3 步 questions 确认：purpose="confirm"/);
+    assert.match(prompt, /用户确认“生成数据服务”后下一轮直接给完整协议、不再确认/);
+    assert.match(prompt, /按当前协议回答具体内容/);
     // 第一份示例的用户没提大模型：不暴露 MCP；第二份的用户要了给大模型当工具：才有
     assert.doesNotMatch(EXAMPLES["query:各大区销售汇总"] ?? "", /<mcp\b/);
     assert.doesNotMatch(EXAMPLES["sql:各大区销售汇总"] ?? "", /<mcp\b/);

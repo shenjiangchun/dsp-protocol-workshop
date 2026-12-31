@@ -40,8 +40,12 @@ export interface Draft {
   datasourceIds?: readonly string[];
   /** 澄清问题的答案（决策 D163）：id → 单值或数组，下一轮带回。 */
   answers?: Record<string, string | string[]>;
-  /** 已经问过的澄清轮数（决策 D163）：上限 3，超过按已给信息生成。 */
+  /** 已经问过的澄清轮数（决策 D163）：上限 3，超过按已给信息生成。确认轮不计入（D187）。 */
   clarifyRounds?: number;
+  /** 上一轮在等用户确认是否生成数据服务（决策 D187）；确认轮不占澄清轮次。 */
+  awaitingGenerateConfirm?: boolean;
+  /** 等待确认的原始诉求（D187）：用户确认后据此直接生成，选不用则据此回答。 */
+  pendingRequest?: string;
 }
 
 /** 对话历史里的一条；智能体那一侧只留做了什么，不留整段协议。 */
@@ -70,6 +74,8 @@ export interface ClarifyQuestion {
   required: boolean;
   /** 为什么要问：一句话，给用户判断。 */
   reason?: string;
+  /** confirm 表示“是否根据当前诉求生成数据服务”的确认问题（决策 D187）；不占澄清轮次。 */
+  purpose?: "clarify" | "confirm";
 }
 
 export interface AgentInfo {
@@ -118,8 +124,8 @@ export interface ConverseView {
   mode?: "create" | "upgrade";
   /** 已有服务的当前版本号；新建时为空。 */
   baseVersion?: number;
-  /** need_input 时问用户的问题（决策 D163）；questions 非空时 xml 为空，不生成/保存协议。 */
-  status?: "ok" | "need_input";
+  /** need_input 时问用户的问题（决策 D163）；confirm_generate 是未明确要求生成时的确认卡片（D187）。 */
+  status?: "ok" | "need_input" | "confirm_generate";
   questions?: readonly ClarifyQuestion[];
 }
 

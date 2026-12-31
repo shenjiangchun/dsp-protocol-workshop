@@ -382,18 +382,21 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
   }
 
   /** 澄清答案回传（决策 D163）：answers 随草稿进下一轮，模型按回答继续生成。 */
-  async function answerQuestions(base: Draft, answers: Record<string, string | string[]>): Promise<void> {
+  async function answerQuestions(base: Draft, answers: Record<string, string | string[]>, note = "（回答了澄清问题）"): Promise<void> {
     if (busy) return;
     draft = { ...base, answers };
-    await streamConversation("（按上面的回答继续）", draft, "（回答了澄清问题）");
+    await streamConversation("（按上面的回答继续）", draft, note);
   }
 
   function apply(view: ConverseView): void {
     const body: HTMLElement[] = [];
-    // 澄清（决策 D163）：need_input 时不生成协议，渲染问题卡片；必填答完才能提交，答案下一轮回传
-    if (view.status === "need_input" && view.questions !== undefined && view.questions.length > 0) {
+    // 澄清（决策 D163）与意图确认（决策 D187）：不生成协议时渲染问题卡片；必填答完才能提交，答案下一轮回传
+    if ((view.status === "need_input" || view.status === "confirm_generate") && view.questions !== undefined && view.questions.length > 0) {
+      // 草稿状态要留在页面里：用户不点卡片、直接打字（如“生成数据服务”）时下一轮仍带得上确认状态
+      draft = view.draft;
+      started = true;
       body.push(bubble(view.reply));
-      body.push(questionCard(view.questions, (answers) => void answerQuestions(view.draft, answers)));
+      body.push(questionCard(view.questions, (answers) => void answerQuestions(view.draft, answers, view.status === "confirm_generate" ? "（确认了是否生成）" : undefined)));
       pushMessage("agent", body);
       renderSuggestions(view.suggestions);
       return;

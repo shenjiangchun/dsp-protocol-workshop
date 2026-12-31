@@ -125,11 +125,11 @@ describe("MCP：工具描述", () => {
 
   test("没有资格的服务不生成工具：协议事实不允许、已禁用、没有 mcp 暴露、没有生效版本", async () => {
     const h = createGatewayHarness();
-    await h.deploy(summary({ protocolId: "scripted", facts: makeFacts({ mcpEligible: false, usesSecretCred: true, mcpIneligibleReasons: ["含密钥凭据"] }) }), undefined, "1", ADMIN);
-    await h.deploy(summary({ protocolId: "off" }));
+    await h.deploy(summary({ protocolId: "scripted", expose: [api("/v1/scripted")], facts: makeFacts({ mcpEligible: false, usesSecretCred: true, mcpIneligibleReasons: ["含密钥凭据"] }) }), undefined, "1", ADMIN);
+    await h.deploy(summary({ protocolId: "off", expose: [api("/v1/off"), mcp("sales_summary")] }));
     await h.registry.disable("off", { id: "alice", isAdmin: false, roles: [] });
     await h.deploy(summary({ protocolId: "apiOnly", expose: [api("/v1/x")] }));
-    h.compiler.add(`<protocol id="draft"/>`, { plan: summary({ protocolId: "draft" }) });
+    h.compiler.add(`<protocol id="draft"/>`, { plan: summary({ protocolId: "draft", expose: [api("/v1/draft")] }) });
     await h.registry.save({ xml: `<protocol id="draft"/>`, actor: { id: "alice", isAdmin: false, roles: [] } });
 
     assert.deepEqual(await h.mcp.describeTools(), []);
@@ -137,13 +137,17 @@ describe("MCP：工具描述", () => {
     assert.deepEqual((await h.mcp.describeTools()).map((tool) => tool.name), ["sales_summary"]);
   });
 
-  test("同名工具先到先得，按服务标识排序", async () => {
+  test("同名 MCP 工具保存/激活被拒（CONFLICT），先到先得改为显式冲突", async () => {
     const h = createGatewayHarness();
     await h.deploy(summary({ protocolId: "zeta" }));
-    await h.deploy(summary({ protocolId: "alpha", expose: [mcp("sales_summary", "先到")] }));
+    await assert.rejects(() => h.deploy(summary({ protocolId: "alpha", expose: [api("/v1/alpha"), mcp("sales_summary", "先到")] })), (err: unknown) => {
+      assert.equal((err as { code?: string }).code, "CONFLICT");
+      assert.match((err as Error).message, /MCP 工具名「sales_summary」.*占用/);
+      return true;
+    });
     const tools = await h.mcp.describeTools();
     assert.equal(tools.length, 1);
-    assert.equal(tools[0]?.description, "先到");
+    assert.equal(tools[0]?.description, "各大区销售汇总");
   });
 });
 

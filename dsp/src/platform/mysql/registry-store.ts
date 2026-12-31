@@ -232,6 +232,21 @@ export function createMySqlRegistryStore(options: MySqlRegistryStoreOptions): Re
       });
     },
 
+    async deleteService(id) {
+      await db.transaction(async (tx) => {
+        await tx(`DELETE FROM ${tables.version} WHERE service_id = ?`, [id]);
+        await tx(`DELETE FROM ${tables.service} WHERE id = ?`, [id]);
+      });
+      invalidate();
+    },
+
+    async deleteVersion(serviceId, version) {
+      await db.transaction(async (tx) => {
+        await tx(`DELETE FROM ${tables.version} WHERE service_id = ? AND version = ?`, [serviceId, version]);
+      });
+      invalidate();
+    },
+
     async putVersion(rec) {
       assertVersion(rec);
       const { plan: _plan, ...record } = rec;

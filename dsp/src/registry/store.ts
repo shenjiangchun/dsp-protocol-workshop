@@ -134,6 +134,21 @@ export function createMemoryRegistryStore(): RegistryStore {
       return transaction(async () => [...(versions.get(serviceId)?.values() ?? [])].map(copyVersion).sort((a, b) => a.version - b.version));
     },
 
+    async deleteService(id) {
+      await transaction(async () => {
+        services.delete(id);
+        versions.delete(id);
+      });
+    },
+
+    async deleteVersion(serviceId, version) {
+      await transaction(async () => {
+        const byVersion = versions.get(serviceId);
+        if (byVersion === undefined) return;
+        byVersion.delete(version);
+      });
+    },
+
     async putVersion(rec) {
       assertVersion(rec);
       await transaction(async () => {

@@ -167,7 +167,7 @@ function codeToggle(detail: string): { button: HTMLElement; pre: HTMLElement } {
 
 /** 审计流水：谁在什么时候对哪个服务做了什么。 */
 export function historyList(audit: readonly AuditRow[]): HTMLElement {
-  const NAME: Readonly<Record<string, string>> = { save: "保存版本", activate: "激活", upgrade: "升级", rollback: "回退", disable: "禁用", enable: "启用" };
+  const NAME: Readonly<Record<string, string>> = { save: "保存版本", activate: "激活", upgrade: "升级", rollback: "回退", disable: "禁用", enable: "启用", delete: "删除", rename: "重命名" };
   const list = h("div", { class: "hist" });
   if (audit.length === 0) list.appendChild(h("div", { class: "empty" }, "还没有操作记录。"));
   for (const event of audit) {

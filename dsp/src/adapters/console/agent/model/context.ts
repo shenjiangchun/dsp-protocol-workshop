@@ -63,10 +63,18 @@ export function catalogText(now: Date, env?: CheckEnv, datasourceIds?: readonly 
       for (const row of sampleRows(demoRowsOf(table.name, now) ?? [])) lines.push(`    - 样例：${sampleLine(table, row)}`);
     }
   }
-  lines.push("", "### 维度（enum 入参的 source）", `- d.region.code：大区编码，取值 ${REGION_CODES.join("、")}`);
+  lines.push("", dimensionText());
   const external = externalText(env);
   if (external !== "") lines.push("", external);
   return lines.join("\n");
+}
+
+const REGION_LABEL: Readonly<Record<string, string>> = { east: "华东", south: "华南", north: "华北", west: "西部" };
+
+/** 维度（enum 入参的 source）一节：带中文显示名，用户说「华东区」时模型才能映射到编码 east（决策 D185）。 */
+export function dimensionText(): string {
+  const values = REGION_CODES.map((code) => `${code}=${REGION_LABEL[code] ?? code}`).join("、");
+  return `### 维度（enum 入参的 source）\n- d.region.code：大区编码，取值 ${values}。用户用中文大区名（如华东区）限定时，把对应编码（east）写进默认值或筛选条件；不确定就澄清，不能把 region 留空冒充全量。`;
 }
 
 /** 外部接口一节（决策 D164 修订）：检索命中替代全量目录时这一节必须保留——http 步骤的地址与参数只在这里写。 */
@@ -147,7 +155,7 @@ export async function servicesText(state: ConsoleState): Promise<string> {
     const latest = latestOf(await state.runtime.registry.listVersions(service.id));
     const doc = latest === undefined ? undefined : loadXml(latest.xml).doc;
     const status = !service.enabled ? "已禁用" : service.activeVersion === undefined ? "还没激活，不能被调用" : `v${service.activeVersion} 生效中，可以被调用`;
-    lines.push(`- ${service.id}「${service.name}」（最新 v${latest?.version ?? 0}，${status}）：${doc?.meta.description ?? ""}`);
+    lines.push(`- ${service.id}「${service.displayName ?? service.name}」（最新 v${latest?.version ?? 0}，${status}）：${doc?.meta.description ?? ""}`);
     if (doc !== undefined) {
       const inputs = doc.inputs.map(paramText).join("、");
       const outputs = doc.outputs.map((output) => output.name).join("、");

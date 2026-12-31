@@ -256,6 +256,36 @@ export function demoRowsOf(table: string, now: Date): readonly Row[] | undefined
  * 控制台用的工具端口：五张演示表装进演示数据源，SQL 真的执行（见 ../demo-sql.ts）；数据权限对所有人放行。
  * 查了不属于这个数据源的表会被拒绝，和真实数据源一样。文件入参的解析器由对接层给（files）。
  */
+/** 机密列清单：表名 → 机密列名集合（演示数据权限按它拦截非管理员/非评审读取）。 */
+export function confidentialColumns(): Map<string, Set<string>> {
+  const out = new Map<string, Set<string>>();
+  for (const ds of CONSOLE_DATASOURCES) for (const table of ds.tables) {
+    const cols = table.columns.filter((column) => column.risk === "confidential").map((column) => column.name);
+    if (cols.length > 0) out.set(table.name, new Set(cols));
+  }
+  return out;
+}
+
+/** 调用者是否有跨机密列权限（管理员或 dsp-reviewer；owner 定时触发按服务权限走）。 */
+export function canReadConfidential(principal: { kind: string; caller?: { isAdmin: boolean; roles: readonly string[] } }): boolean {
+  if (principal.kind !== "caller" || principal.caller === undefined) return true;
+  return principal.caller.isAdmin || principal.caller.roles.includes("dsp-reviewer");
+}
+
+/** 本次查询要读的机密列（表.列）；没有返回 undefined。 */
+export function confidentialDenied(tables: Array<{ table: string; columns: string[] }>, principal: Parameters<typeof canReadConfidential>[0]): string | undefined {
+  if (canReadConfidential(principal)) return undefined;
+  const known = confidentialColumns();
+  for (const { table, columns } of tables) {
+    const secret = known.get(table);
+    if (secret === undefined) continue;
+    const wanted = columns.length === 0 ? ["*"] : columns;
+    const hit = wanted.find((column) => column === "*" || secret.has(column));
+    if (hit !== undefined) return `${table}.${hit === "*" ? [...secret].join("/") : hit}`;
+  }
+  return undefined;
+}
+
 export function createConsoleToolPorts(now: () => Date = (): Date => new Date(), files?: FileParserPort): ToolPorts {
   const at = now();
   const tables: DemoTableData[] = CONSOLE_DATASOURCES.flatMap((ds) =>
@@ -269,9 +299,17 @@ export function createConsoleToolPorts(now: () => Date = (): Date => new Date(),
     // 返回的表格可能多一行，由 sql 工具自己判断。
     query: { async query(req) { const result = sql.query(req.sql, req.datasource, req.options.maxRows); return { ...result, truncated: false }; } },
     permission: {
-      async check(req) { return req.tables.map(({ table }) => ({ table, allowed: true })); },
-      // 演示权限放行全部、不做行级重写：原句回传，走的是与内网相同的 authorizeSql 入口。
-      async authorizeSql(req) { return { allowed: true, sql: req.sql }; },
+      async check(req) {
+        const denied = confidentialDenied(req.tables, req.principal);
+        return req.tables.map(({ table }) => denied !== undefined && denied.startsWith(`${table}.`)
+          ? { table, allowed: false, reason: `机密列 ${denied} 仅管理员或评审角色可读取` }
+          : { table, allowed: true });
+      },
+      // 演示权限放行其余表且不做行级重写：原句回传，走的是与内网相同的 authorizeSql 入口。
+      async authorizeSql(req) {
+        const denied = confidentialDenied(req.tables, req.principal);
+        return denied === undefined ? { allowed: true, sql: req.sql } : { allowed: false, denyReason: `机密列 ${denied} 仅管理员或评审角色可读取` };
+      },
     },
     ...(files === undefined ? {} : { files }),
   };

@@ -72,6 +72,11 @@ export const api = {
   disable: (id: string): Promise<ActionView<unknown>> => request("POST", `services/${encodeURIComponent(id)}/disable`, undefined, {}),
   enable: (id: string): Promise<ActionView<unknown>> => request("POST", `services/${encodeURIComponent(id)}/enable`, undefined, {}),
   rollback: (id: string): Promise<ActionView<unknown>> => request("POST", `services/${encodeURIComponent(id)}/rollback`, undefined, {}),
+  rename: (id: string, name: string): Promise<ActionView<unknown>> => request("POST", `services/${encodeURIComponent(id)}/rename`, undefined, { name }),
+  deleteService: (id: string): Promise<ActionView<unknown>> => request("POST", `services/${encodeURIComponent(id)}/delete`, undefined, {}),
+  deleteVersion: (id: string, version: number): Promise<ActionView<unknown>> => request("POST", `services/${encodeURIComponent(id)}/versions/${version}/delete`, undefined, {}),
+  deleteTest: (id: string, version: number, name: string): Promise<ActionView<{ version: number }>> => request("POST", `services/${encodeURIComponent(id)}/tests/delete`, undefined, { version, name }),
+  renameTest: (id: string, version: number, name: string, newName?: string, newLabel?: string): Promise<ActionView<{ version: number }>> => request("POST", `services/${encodeURIComponent(id)}/tests/rename`, undefined, { version, name, newName, newLabel }),
   runSchedule: (id: string, index?: number): Promise<ActionView<{ status: string; message?: string }>> => request("POST", `services/${encodeURIComponent(id)}/run-schedule`, undefined, { index }),
   /** 试调用：query 是查询串里的入参；body 是请求体里的入参（文件入参给 { handle }），给非 GET 的接口用。 */
   call: (path: string, query: Record<string, string>, method = "GET", body?: unknown): Promise<TryCallView> => request("POST", "call", undefined, { path, query, method, body }),

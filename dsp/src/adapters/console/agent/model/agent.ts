@@ -23,7 +23,7 @@ import { loadXml, previewOf } from "../../views.ts";
 import { diffXml } from "../diff.ts";
 import { carryTests, staleTests } from "../index.ts";
 import type { StaleTest } from "../index.ts";
-import { catalogText, datasourceIdsText, externalText, MAX_HISTORY, retrievalText, servicesText, toolText, turnText } from "./context.ts";
+import { catalogText, datasourceIdsText, dimensionText, externalText, MAX_HISTORY, retrievalText, servicesText, toolText, turnText } from "./context.ts";
 import { describe, suggestFor } from "./describe.ts";
 import { ASKED, apiNotWanted, missingDelivery, missingExposure, unwantedExposure } from "./expose.ts";
 import { generate } from "./generate.ts";
@@ -329,7 +329,7 @@ export function createModelAgent(options: ModelAgentOptions): ConsoleAgent {
       : `\n\n用户对上一轮澄清问题的回答：\n${Object.entries(draft.answers).map(([id, value]) => `- ${id}：${Array.isArray(value) ? value.join("、") : value}`).join("\n")}`;
     const request = turnText({
       // 环境信息：检索命中了用召回资产（替代全量清单）；没命中或不可用回退全量目录（决策 D161/D164/S10）
-      environment: [retrievalSection !== "" ? `${retrievalSection}\n\n${datasourceIdsText(state.env, range)}\n\n${externalText(state.env)}` : (state.catalog === undefined ? catalogText(state.now(), state.env, range) : await state.catalog(state.now(), range)), toolText(state.env), await servicesText(state)].join("\n"),
+      environment: [retrievalSection !== "" ? `${retrievalSection}\n\n${datasourceIdsText(state.env, range)}\n\n${dimensionText()}\n\n${externalText(state.env)}` : (state.catalog === undefined ? catalogText(state.now(), state.env, range) : await state.catalog(state.now(), range)), toolText(state.env), await servicesText(state)].join("\n"),
       ...(current === undefined ? {} : { current: { xml: current, note } }),
       history,
       message: text + answersText + (forced ? "\n\n（此前已经澄清过 3 轮，这一轮必须直接给出完整协议；还没确认的地方写进 notDone。）" : ""),

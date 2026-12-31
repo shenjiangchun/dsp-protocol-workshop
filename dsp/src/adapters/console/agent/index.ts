@@ -296,7 +296,7 @@ export async function finish(state: ConsoleState, actor: Actor, input: FinishInp
     : record?.plan?.facts.activation === "forbidden"
       ? "这个协议被标记为不能激活"
       : view.needsSecondPerson
-        ? "已保存。这个版本须第二人激活：请另一位管理员或评审角色的同事在详情页激活"
-        : `已保存为${mode === "create" ? "新服务" : "新版本"}。到详情页点「激活」，验收用例通过后生效`;
+        ? "已保存。这个版本须第二人激活：请另一位管理员或评审角色的同事在「待我激活」列表或详情页激活（可复制评审链接发给他）"
+        : `已保存为${mode === "create" ? "新服务" : "新版本"}。点「保存并激活」立即生效，或到详情页点「激活」`;
   return view;
 }

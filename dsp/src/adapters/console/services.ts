@@ -67,7 +67,7 @@ const rollbackTarget = (service: ServiceRecord, active: VersionRecord | undefine
   return compatOf(active.plan, target.plan)?.compatible === true ? target.version : undefined;
 };
 
-export async function listServices(state: ConsoleState, stats?: Map<string, CallStats>): Promise<ServiceListItem[]> {
+export async function listServices(state: ConsoleState, stats?: Map<string, CallStats>, actor?: Actor): Promise<ServiceListItem[]> {
   const { runtime } = state;
   const items: ServiceListItem[] = [];
   for (const service of await runtime.registry.listServices()) {
@@ -76,9 +76,10 @@ export async function listServices(state: ConsoleState, stats?: Map<string, Call
     const doc = latest === undefined ? undefined : loadXml(latest.xml).doc;
     const stat = stats?.get(service.id);
     const pending = versions.find((record) => record.state === "draft" && (service.activeVersion === undefined || record.version > service.activeVersion));
+    const canActivate = actor === undefined || latest?.plan === undefined ? undefined : decide(latest.plan, actor, latest, { sandboxVerified: state.sandboxVerified, ownerId: service.ownerId }).allowed;
     const item: ServiceListItem = {
       id: service.id,
-      name: service.name,
+      name: service.displayName ?? service.name,
       description: doc?.meta.description ?? "",
       ownerId: service.ownerId,
       ownerName: displayNameOf(state, service.ownerId),
@@ -94,6 +95,7 @@ export async function listServices(state: ConsoleState, stats?: Map<string, Call
       createdAt: service.createdAt,
       updatedAt: service.updatedAt,
     };
+    if (canActivate !== undefined) item.canActivate = canActivate;
     if (service.activeVersion !== undefined) item.activeVersion = service.activeVersion;
     if (pending !== undefined) item.pendingVersion = pending.version;
     if (stat !== undefined) {

@@ -1,7 +1,6 @@
 /**
- * 注册表：保存、激活、禁用、启用、回退，以及运行期解析可调用的版本。
- * 不变量：不提供删除；激活前过四道关（可激活、资格、验收用例、与生效版本兼容——不兼容时标「待确认」等显式确认）；
- * 依赖候选预跑（D173）不过同样不切换；切换在一个事务里完成，审计写入失败整体回滚；禁用与启用只改 enabled。
+ * 注册表：保存、激活、禁用、启用、回退、重命名/删除，以及运行期解析可调用的版本。
+ * 不变量：激活前过四道关（可激活、资格、验收用例、与生效版本兼容/待确认）；依赖预跑不过不切换；切换与审计一个事务。
  */
 import { DspError } from "../core/errors.ts";
 import type { Issue } from "../core/errors.ts";
@@ -10,6 +9,7 @@ import type { Plan } from "../protocol/plan.ts";
 import { hashText, jsonDetail } from "../runtime-contract.ts";
 import type { AuditEvent, TestContext, TestReport } from "../runtime-contract.ts";
 import { compare } from "./compat.ts";
+import * as lifecycle from "./lifecycle.ts";
 import { preflightDependents, retestDependents } from "./dependents.ts";
 import { decide } from "./gate.ts";
 import { createJobBook } from "./jobs.ts";
@@ -19,6 +19,8 @@ import type {
   ActivateResult,
   Actor,
   AuditSink,
+  DeleteServiceResult,
+  DeleteVersionResult,
   DependentInfo,
   DisableResult,
   RegistryOptions,
@@ -38,8 +40,7 @@ const notFound = (message: string, hint?: string): DspError => new DspError({ co
 const forbidden = (message: string, hint?: string): DspError => new DspError({ code: "FORBIDDEN", message, hint });
 const conflict = (message: string, hint?: string): DspError => new DspError({ code: "CONFLICT", message, hint });
 const CONFLICT_HINT = "重新发起一次";
-const failuresOf = (report: TestReport | undefined): string[] =>
-  (report?.results ?? []).filter((result) => !result.ok).map((result) => `${result.name}：${result.message ?? "未通过"}`);
+const failuresOf = (report: TestReport | undefined): string[] => (report?.results ?? []).filter((result) => !result.ok).map((result) => `${result.name}：${result.message ?? "未通过"}`);
 
 /** 负责人或管理员才能做，否则 FORBIDDEN。 */
 export function assertOwner(service: ServiceRecord, actor: Actor, action: string): void {
@@ -49,9 +50,7 @@ export function assertOwner(service: ServiceRecord, actor: Actor, action: string
 
 function latestVersion(versions: VersionRecord[]): VersionRecord | undefined {
   let latest: VersionRecord | undefined;
-  for (const record of versions) {
-    if (latest === undefined || record.version > latest.version) latest = record;
-  }
+  for (const record of versions) if (latest === undefined || record.version > latest.version) latest = record;
   return latest;
 }
 
@@ -97,21 +96,10 @@ export class Registry {
 
   // ───────────── 查询 ─────────────
 
-  get(serviceId: string): Promise<ServiceRecord | undefined> {
-    return this.store.getService(serviceId);
-  }
-
-  listServices(): Promise<ServiceRecord[]> {
-    return this.store.listServices();
-  }
-
-  getVersion(serviceId: string, version: number): Promise<VersionRecord | undefined> {
-    return this.store.getVersion(serviceId, version);
-  }
-
-  listVersions(serviceId: string): Promise<VersionRecord[]> {
-    return this.store.listVersions(serviceId);
-  }
+  get(serviceId: string): Promise<ServiceRecord | undefined> { return this.store.getService(serviceId); }
+  listServices(): Promise<ServiceRecord[]> { return this.store.listServices(); }
+  getVersion(serviceId: string, version: number): Promise<VersionRecord | undefined> { return this.store.getVersion(serviceId, version); }
+  listVersions(serviceId: string): Promise<VersionRecord[]> { return this.store.listVersions(serviceId); }
 
   private async requireService(serviceId: string): Promise<ServiceRecord> {
     const service = await this.store.getService(serviceId);
@@ -129,6 +117,8 @@ export class Registry {
     }
     return record.plan;
   }
+
+  private async assertExposeAvailable(serviceId: string, plan: Plan): Promise<void> { await lifecycle.assertExposeAvailable(this.store, serviceId, plan); }
 
   private async requireFresh(serviceId: string, version: number, contentHash: string): Promise<VersionRecord> {
     const record = await this.store.getVersion(serviceId, version);
@@ -163,6 +153,7 @@ export class Registry {
     ];
 
     return this.store.transaction(async () => {
+      if (plan !== undefined) await this.assertExposeAvailable(serviceId, plan);
       for (let attempt = 0; attempt < 5; attempt++) {
         const service = await this.store.getService(serviceId);
         if (service !== undefined) assertOwner(service, input.actor, "保存新版本");
@@ -222,6 +213,7 @@ export class Registry {
       return { switched: true, version, compatible: true, alreadyActive: true, dependents: await this.dependentsOf(serviceId), retested: [] };
     }
     const plan = this.requirePlan(record);
+    await this.assertExposeAvailable(serviceId, plan);
 
     // 一、激活资格。
     const gate = decide(plan, actor, record, { sandboxVerified: this.sandboxVerified, ownerId: service.ownerId });
@@ -343,6 +335,16 @@ export class Registry {
 
   // ───────────── 禁用、启用、回退 ─────────────
 
+  async rename(serviceId: string, name: string, actor: Actor): Promise<ServiceRecord> {
+    return lifecycle.rename({ store: this.store, iso: () => this.iso(), writeAudit: (event) => this.writeAudit(event) }, serviceId, name, actor);
+  }
+  async deleteService(serviceId: string, actor: Actor): Promise<DeleteServiceResult> {
+    return lifecycle.deleteService({ store: this.store, iso: () => this.iso(), writeAudit: (event) => this.writeAudit(event), dependentsOf: (id) => this.dependentsOf(id), cancelJobs: (id, version) => this.jobs?.cancel(id, version) }, serviceId, actor);
+  }
+  async deleteVersion(serviceId: string, version: number, actor: Actor): Promise<DeleteVersionResult> {
+    return lifecycle.deleteVersion({ store: this.store, iso: () => this.iso(), writeAudit: (event) => this.writeAudit(event) }, serviceId, version, actor);
+  }
+
   async disable(serviceId: string, actor: Actor): Promise<DisableResult> {
     const service = await this.requireService(serviceId);
     assertOwner(service, actor, "禁用");
@@ -449,7 +451,7 @@ export class Registry {
       const record = await this.store.getVersion(service.id, service.activeVersion);
       if (record?.plan === undefined) continue;
       const calls = Object.values(record.plan.stepIndex).some((step) => step.body.kind === "protocol" && step.body.call.id === serviceId);
-      if (calls) out.push({ serviceId: service.id, name: service.name, version: record.version, enabled: service.enabled });
+      if (calls) out.push({ serviceId: service.id, name: service.displayName ?? service.name, version: record.version, enabled: service.enabled });
     }
     return out.sort((a, b) => a.serviceId.localeCompare(b.serviceId));
   }
@@ -484,15 +486,12 @@ export class Registry {
   private async resolveRecord(service: ServiceRecord, version: number): Promise<ResolvedVersion> {
     if (!service.enabled) throw conflict(`依赖已禁用：服务「${service.id}」已被禁用`, "由服务负责人启用后再调用");
     const record = await this.store.getVersion(service.id, version);
-    if (record === undefined || record.state === "draft") {
-      throw notFound(`服务「${service.id}」没有可调用的版本 v${version}`, "先激活这个版本");
-    }
+    if (record === undefined || record.state === "draft") throw notFound(`服务「${service.id}」没有可调用的版本 v${version}`, "先激活这个版本");
     return { service, version: record, plan: this.requirePlan(record) };
   }
 
   /** 定时任务对账：按存储里现在的状态登记或取消任务。多节点时每个节点启动时与周期性地调用；没有接调度器时什么都不做。 */
   syncSchedule(): Promise<JobSync> {
-    const empty: JobSync = { registered: [], cancelled: [] };
-    return this.jobs === undefined ? Promise.resolve(empty) : this.jobs.sync();
+    return this.jobs === undefined ? Promise.resolve({ registered: [], cancelled: [] }) : this.jobs.sync();
   }
 }

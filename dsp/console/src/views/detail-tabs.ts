@@ -2,14 +2,14 @@
  * 服务详情页的页签内容：概览、步骤、协议、版本、调用记录、调试与试调用。
  */
 import type { ServiceDetail } from "../../../src/adapters/console/types.ts";
-import { activateFlow } from "../actions.ts";
+import { activateFlow, deleteVersionFlow } from "../actions.ts";
 import { api, describeError, withBase } from "../api.ts";
 import { callsTable, statusPill } from "../calls.ts";
 import { historyList, inputForm, kv, stepList } from "../components.ts";
 import type { InputForm } from "../components.ts";
 import { debugPanel } from "../debug.ts";
-import { user } from "../state.ts";
-import { copyButton, errorCard, fmt, h, icon, jsonBlock, riskTag, table, tag, xmlBlock } from "../ui.ts";
+import { go, user } from "../state.ts";
+import { button, confirm, copyButton, errorCard, fmt, h, icon, jsonBlock, modal, riskTag, table, tag, toast, xmlBlock } from "../ui.ts";
 import type { Child } from "../ui.ts";
 import { caliberPanel } from "./caliber-panel.ts";
 import type { DetailContext } from "./detail.ts";
@@ -58,7 +58,7 @@ export function overview(ctx: DetailContext): HTMLElement {
   ];
   grid.appendChild(h("section", { class: "cell" }, h("div", { class: "panel-head" }, h("h2", null, "运行信息")), h("div", { class: "panel-body" }, kv(facts))));
 
-  grid.appendChild(h("section", { class: "cell" }, h("div", { class: "panel-head" }, h("h2", null, "激活资格与验收用例")), gateBody(detail)));
+  grid.appendChild(h("section", { class: "cell" }, h("div", { class: "panel-head" }, h("h2", null, "激活资格与验收用例")), gateBody(detail, ctx)));
 
   const deps = detail.dependents.length === 0
     ? h("p", { class: "muted small" }, "没有服务嵌套调用它。")
@@ -68,23 +68,94 @@ export function overview(ctx: DetailContext): HTMLElement {
   return grid;
 }
 
-function gateBody(detail: ServiceDetail): HTMLElement {
+/** 用例入参的展示文本：文件 data URL 不把 base64 全文铺在页面上，显示媒体类型与字节数。 */
+function paramText(value: string): string {
+  if (value.startsWith("data:")) {
+    const m = /^data:([^;,]+)?(;base64)?,(.*)$/s.exec(value);
+    const raw = m?.[3] ?? "";
+    const size = m?.[2] === undefined ? raw.length : Math.floor(raw.replace(/=+$/, "").length * 3 / 4);
+    return `内嵌文件 ${m?.[1] ?? "application/octet-stream"}（${size} 字节）`;
+  }
+  return value.length > 60 ? `${value.slice(0, 57)}…` : value;
+}
+
+function renameTestFlow(ctx: DetailContext, oldName: string, oldLabel: string | undefined): void {
+  const nameInput = h("input", { type: "text", value: oldName, "aria-label": "用例名" });
+  const labelInput = h("input", { type: "text", value: oldLabel ?? "", "aria-label": "用例标签" });
+  nameInput.style.width = "300px";
+  labelInput.style.width = "300px";
+  const errorBox = h("div", { class: "stack" });
+  const handle = modal({
+    title: "改名验收用例",
+    body: [h("div", { class: "stack" }, h("label", { class: "row small" }, "用例名（字母、数字、下划线、连字符）", nameInput), h("label", { class: "row small" }, "用例标签（一句话说明）", labelInput), errorBox)],
+    actions: [
+      { label: "取消", onClick: () => handle.close() },
+      {
+        label: "保存", kind: "primary",
+        onClick: async () => {
+          handle.setBusy(true);
+          try {
+            const out = await api.renameTest(ctx.detail.service.id, ctx.detail.version, oldName, nameInput.value.trim(), labelInput.value.trim());
+            handle.close();
+            toast(out.message);
+            const version = out.result.version;
+            if (version !== ctx.detail.version) go(`#/service/${encodeURIComponent(ctx.detail.service.id)}?tab=overview&version=${version}`);
+            else ctx.refresh();
+          } catch (err) {
+            const described = describeError(err);
+            errorBox.replaceChildren(errorCard({ code: described.code, message: described.title, hint: described.hint }));
+            handle.setBusy(false);
+          }
+        },
+      },
+    ],
+  });
+  nameInput.focus();
+  nameInput.select();
+}
+
+async function deleteTestFlow(ctx: DetailContext, name: string): Promise<void> {
+  const ok = await confirm({ title: `删除验收用例「${name}」？`, okLabel: "删除用例", okKind: "danger", body: [h("p", null, "删除会改写当前草稿的 tests 段并保存；生效/历史版本不能直接改。")] });
+  if (!ok) return;
+  try {
+    const out = await api.deleteTest(ctx.detail.service.id, ctx.detail.version, name);
+    toast(out.message);
+    const version = out.result.version;
+    if (version !== ctx.detail.version) go(`#/service/${encodeURIComponent(ctx.detail.service.id)}?tab=overview&version=${version}`);
+    else ctx.refresh();
+  } catch (err) {
+    const described = describeError(err);
+    toast(described.hint === undefined ? described.title : `${described.title}。${described.hint}`, "danger");
+  }
+}
+
+function gateBody(detail: ServiceDetail, ctx: DetailContext): HTMLElement {
   const box = h("div", { class: "panel-body stack" });
   box.appendChild(h("div", { class: "policy-line" }, h("span", null, h("b", null, detail.gate.canActivate ? "你可以激活这个版本" : "你不能激活这个版本"), `：${detail.gate.hint ?? ""}`)));
   if (detail.gate.problems.length > 0) box.appendChild(h("div", null, h("b", null, "你不能激活的原因"), h("ul", { class: "steps-inline" }, ...detail.gate.problems.map((problem) => h("li", { class: "danger-text" }, problem)))));
   if (detail.gate.needsSecondPerson) {
     box.appendChild(h("div", null, h("b", null, "须第二人激活的原因"),
       h("ul", { class: "steps-inline" }, ...detail.gate.reasons.map((reason) => h("li", null, reason))),
-      h("p", { class: "small muted" }, "激活人不能是创建人，且必须是管理员或拥有评审角色 dsp-reviewer。右上角可以切换演示账号。")));
+      h("div", { class: "row" }, h("p", { class: "small muted" }, "激活人不能是创建人，且必须是管理员或拥有评审角色 dsp-reviewer 的同事；可在服务列表按「待我激活」找到它。"),
+        copyButton(() => `${window.location.origin}${window.location.pathname}#/service/${encodeURIComponent(detail.service.id)}?tab=overview&version=${detail.version}`, "复制评审链接"))));
   }
   box.appendChild(h("b", null, `验收用例（${detail.tests.length} 个）`));
   if (detail.tests.length === 0) box.appendChild(h("p", { class: "small danger-text" }, "没有验收用例的版本不能激活。"));
   else {
-    box.appendChild(table(["用例", "入参", "断言"], detail.tests.map((test) => [
-      h("span", null, h("b", { class: "mono" }, test.name), h("span", { class: "small muted" }, ` ${test.label ?? ""}`)),
-      Object.keys(test.params).length === 0 ? h("span", { class: "muted" }, "默认入参") : h("div", { class: "chips" }, ...Object.entries(test.params).map(([key, value]) => h("span", { class: "chip" }, `${key}=${value}`))),
-      h("ul", { class: "steps-inline small" }, ...test.expects.map((expect) => h("li", null, expect))),
-    ])));
+    const editable = (detail.versions.find((version) => version.version === detail.version)?.state ?? "draft") === "draft";
+    const header = editable ? ["用例", "入参", "断言", "操作"] : ["用例", "入参", "断言"];
+    box.appendChild(table(header, detail.tests.map((test) => {
+      const cells: Child[] = [
+        h("span", null, h("b", { class: "mono" }, test.name), h("span", { class: "small muted" }, ` ${test.label ?? ""}`)),
+        Object.keys(test.params).length === 0 ? h("span", { class: "muted" }, "默认入参") : h("div", { class: "chips" }, ...Object.entries(test.params).map(([key, value]) => h("span", { class: "chip", title: value.startsWith("data:") ? "文件内容已内嵌在协议 tests 段" : undefined }, `${key}=${paramText(value)}`))),
+        h("ul", { class: "steps-inline small" }, ...test.expects.map((expect) => h("li", null, expect))),
+      ];
+      if (editable) cells.push(h("div", { class: "row-actions" },
+        button("改名", { size: "sm", onClick: () => renameTestFlow(ctx, test.name, test.label) }),
+        button("删除", { size: "sm", onClick: () => { void deleteTestFlow(ctx, test.name); } })));
+      return cells;
+    })));
+    if (!editable) box.appendChild(h("p", { class: "small muted" }, "生效版本与历史版本的用例只读；先在版本页签用草稿版本修改，或生成新版本后再改。"));
   }
   return box;
 }
@@ -156,6 +227,7 @@ function versions(ctx: DetailContext, id: string): HTMLElement {
     // 被换下来的旧版本也能重新激活（不兼容时弹层里要先勾选确认）：一键回退只回到兼容的旧版本，别的要从这里回去
     if (version.state === "draft" && version.activatable) actions.appendChild(h("button", { class: "btn btn-sm btn-primary", type: "button", onClick: () => { void activateFlow(id, version.version, ctx.refresh); } }, "激活"));
     if (version.state === "retired" && version.activatable) actions.appendChild(h("button", { class: "btn btn-sm", type: "button", onClick: () => { void activateFlow(id, version.version, ctx.refresh); } }, "激活此版本"));
+    if (version.state !== "active" && detail.versions.length > 1) actions.appendChild(h("button", { class: "btn btn-sm btn-danger", type: "button", onClick: () => { void deleteVersionFlow(id, version.version, version.version === detail.version, ctx.refresh); } }, "删除"));
     list.appendChild(h("li", null,
       h("span", { class: "v mono" }, `v${version.version}`),
       h("div", { class: "note" }, tags, h("span", null, version.note ?? "（没有版本说明）"), breaking, pending, review, h("span", { class: "small muted" }, `${fmt.time(version.createdAt)} · ${version.createdByName} · ${version.warnings.length} 条告警 · 口径指纹 ${fingerprintOf(detail, version.version) ?? "—"}`)),

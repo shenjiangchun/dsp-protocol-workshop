@@ -34,8 +34,9 @@ export function drawUser(): void {
     me.replaceChildren(h("span", null, "未登录"), button("登录", { size: "sm", onClick: () => go("#/login") }));
     return;
   }
-  const notice = h("span", { class: "muted" }, `演示账号 ${current.id}`);
-  const switcher = button("切换账号", { size: "sm", iconName: "refresh", title: "演示环境：换个账号登录", onClick: () => go("#/login") });
+  const local = state.session.mode !== "intranet";
+  const notice = h("span", { class: "muted" }, local ? `演示账号 ${current.id}` : `账号 ${current.id}`);
+  const switcher = button("切换账号", { size: "sm", iconName: "refresh", title: local ? "演示环境：换个账号登录" : "换一个账号登录", onClick: () => go("#/login") });
   const logout = button("登出", {
     size: "sm", iconName: "x", onClick: async () => {
       try {

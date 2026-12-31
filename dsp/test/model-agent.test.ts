@@ -47,7 +47,7 @@ describe("环境信息", () => {
     assert.match(text, /"contact_phone":"（机密列，不给样例）"/);
     assert.doesNotMatch(text, /"1[3-9]\d{9}"/);
     assert.match(text, /- 样例：\{"region_code":"east","month":"2026-12","sales_amt":\d+(\.\d+)?\}/);
-    assert.match(text, /### 维度（enum 入参的 source）\n- d\.region\.code：大区编码，取值 east、north、south、west/);
+    assert.match(text, /### 维度（enum 入参的 source）\n- d\.region\.code：大区编码，取值 east=华东、north=华北、south=华南、west=西部/);
     assert.ok((text.match(/- 样例：/g) ?? []).length >= 8, "每张表都有样例，最多两行");
   });
 

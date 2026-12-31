@@ -152,13 +152,15 @@ describe("网关：路由与鉴权", () => {
     assert.equal(await statusOf(h, get("/v1/sales", "alice")), 200);
   });
 
-  test("多个服务声明同一个接口：500 INTERNAL", async () => {
+  test("多个服务声明同一个接口：保存/激活被拒（CONFLICT），已有服务不受影响", async () => {
     const h = createGatewayHarness();
     await h.deploy(plain());
-    await h.deploy(plain({ protocolId: "other" }));
-    const res = await h.gateway.handle(get("/v1/sales", "alice"));
-    assert.equal(res.status, 500);
-    assert.equal(jsonOf(res).error?.code, "INTERNAL");
+    await assert.rejects(() => h.deploy(plain({ protocolId: "other" })), (err: unknown) => {
+      assert.equal((err as { code?: string }).code, "CONFLICT");
+      assert.match((err as Error).message, /接口 GET \/v1\/sales.*占用/);
+      return true;
+    });
+    assert.equal(await statusOf(h, get("/v1/sales", "alice")), 200);
   });
 });
 

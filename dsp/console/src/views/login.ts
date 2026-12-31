@@ -41,7 +41,7 @@ export async function renderLogin(main: HTMLElement, params: URLSearchParams): P
         h("button", { class: "account", type: "button", onClick: () => { window.location.href = `${ssoLogin}?back=${encodeURIComponent(back)}`; } },
           h("span", { class: "avatar avatar-lg", "aria-hidden": "true" }, "S"),
           h("b", null, "平台单点登录"),
-          h("span", { class: "muted small" }, "跳转到统一认证（华为 W3），认证回来后自动登录并回到刚才的页面")),
+          h("span", { class: "muted small" }, "跳转到统一认证登录页，认证回来后自动登录并回到刚才的页面")),
         cards.length === 0 ? "" : h("p", { class: "muted small" }, "或选择一个演示账号："));
 
   // 内网联调（决策 D178）：平台只开了测试登录、没配 SSO 入口时（configured=false），给一个内网账号输入框

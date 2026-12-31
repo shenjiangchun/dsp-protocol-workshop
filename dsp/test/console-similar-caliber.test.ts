@@ -75,15 +75,21 @@ describe("控制台：重复识别", () => {
     assert.deepEqual((none.body as { similar: SimilarView[] }).similar.map((item) => item.serviceId), ["sales.region.summary"], "换了表和接口，但描述、标识主干还是像");
   });
 
-  it("完成（finish）新建服务时，响应里带保存前算出的相似服务；给已有服务出新版本时不提示它自己", async () => {
-    const finished = await call("POST", "/console/api/agent/finish", { xml: twinXml("sales.region.trend"), note: "孪生" });
+  it("完成（finish）新建服务时，响应里带保存前算出的相似服务；同接口的孪生被暴露冲突拒绝", async () => {
+    // 决策 D185：和已有生效服务同接口/同 MCP 工具名的协议保存即被拒绝
+    const clash = await call("POST", "/console/api/agent/finish", { xml: twinXml("sales.region.trend"), note: "孪生" });
+    assert.equal(clash.status, 409);
+    assert.match((clash.body as { error: { message: string } }).error.message, /接口 GET \/v1\/sales\/region-summary.*占用/);
+    const distinct = twinXml("sales.region.trend").replace("/v1/sales/region-summary", "/v1/sales/region-trend").replace(/\s*<mcp[^>]*\/>/g, "");
+    const finished = await call("POST", "/console/api/agent/finish", { xml: distinct, note: "相近" });
     assert.equal(finished.status, 200);
     const view = finished.body as { mode: string; serviceId: string; similar?: SimilarView[] };
     assert.equal(view.mode, "create");
     assert.equal(view.serviceId, "sales.region.trend");
     assert.ok(view.similar !== undefined, "新建时带 similar");
     assert.equal(view.similar?.[0]?.serviceId, "sales.region.summary");
-    assert.equal(view.similar?.[0]?.score, 1);
+    assert.ok((view.similar?.[0]?.score ?? 0) > 0, "相近服务仍有相似度");
+    assert.ok((view.similar?.[0]?.reason ?? "").includes("查同样的表"), "仍指出查同样的表");
     assert.ok(view.similar?.every((item) => item.serviceId !== "sales.region.trend"), "不含刚保存的它自己");
     assert.ok(view.similar?.every((item, index) => index === 0 || (view.similar?.[index - 1]?.score ?? 0) >= item.score), "按相似度从高到低");
     // 升级：同一个标识，similar 不带

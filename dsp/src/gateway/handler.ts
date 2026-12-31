@@ -161,9 +161,9 @@ export class Gateway {
       }
       if (matched.conflicts !== undefined) {
         throw new DspError({
-          code: "INTERNAL",
-          message: `多个服务声明了同一个接口 ${method} ${path}`,
-          hint: "修改其中一部分服务的接口路径",
+          code: "CONFLICT",
+          message: `多个服务声明了同一个接口 ${method} ${path}：${matched.conflicts.join("、")}`,
+          hint: "停用或删除其中一个服务，或把它的接口路径改掉",
           detail: jsonDetail({ services: matched.conflicts }),
         });
       }

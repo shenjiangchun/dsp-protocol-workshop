@@ -36,6 +36,8 @@ export type VersionState = "draft" | "active" | "retired";
 export interface ServiceRecord {
   id: string;
   name: string;
+  /** 展示名覆盖（重命名时写入；不覆盖协议 meta.name，升级保存后保留）。 */
+  displayName?: string;
   ownerId: string;
   /** 当前生效版本号；从未激活时为空。 */
   activeVersion?: number;
@@ -102,6 +104,10 @@ export interface RegistryStore {
   putVersion(rec: VersionRecord): Promise<void>;
   getVersion(serviceId: string, version: number): Promise<VersionRecord | undefined>;
   listVersions(serviceId: string): Promise<VersionRecord[]>;
+  /** 删除整个服务（含全部版本）。 */
+  deleteService(id: string): Promise<void>;
+  /** 删除一个版本（生效版本不允许删除，由注册表把关）。 */
+  deleteVersion(serviceId: string, version: number): Promise<void>;
   transaction<T>(fn: () => Promise<T>): Promise<T>;
 }
 
@@ -160,6 +166,16 @@ export type ActivateResult =
 export interface DisableResult {
   service: ServiceRecord;
   dependents: DependentInfo[];
+}
+
+export interface DeleteServiceResult {
+  serviceId: string;
+  name: string;
+}
+
+export interface DeleteVersionResult {
+  serviceId: string;
+  version: number;
 }
 
 export interface RollbackResult {

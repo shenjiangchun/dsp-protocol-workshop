@@ -15,6 +15,7 @@ import { finish } from "./agent/index.ts";
 import type { FixedCase } from "./agent/index.ts";
 import { CONSOLE_DATASOURCES } from "./demodata.ts";
 import { intranetDatasources } from "./datasources.ts";
+import { canAccessConfidential, confidentialDenied, guardDraftConfidential, guardXmlConfidential } from "./access.ts";
 import { parseDraft } from "./draft-parse.ts";
 import { auditRows, callRows, monitorView, rangeOf, serviceNames } from "./monitor.ts";
 import { callStats, listServices, serviceDetail } from "./services.ts";
@@ -37,17 +38,12 @@ const qnum = (query: Record<string, string | string[]>, key: string): number | u
   const value = Number(raw);
   return Number.isFinite(value) ? value : undefined;
 };
-const qstr = (query: Record<string, string | string[]>, key: string): string | undefined => {
-  const raw = query[key];
-  return typeof raw === "string" ? raw : undefined;
-};
+const qstr = (query: Record<string, string | string[]>, key: string): string | undefined => (typeof query[key] === "string" ? (query[key] as string) : undefined);
 
 function json(status: number, value: unknown, headers: Record<string, string> = {}): GatewayResponse {
   return { status, headers: { "Content-Type": JSON_MEDIA, "Cache-Control": "no-store", ...headers }, body: JSON.stringify(value) };
 }
-
-const fail = (code: string, status: number, message: string, hint?: string): GatewayResponse =>
-  json(status, { error: { code, message, ...(hint === undefined ? {} : { hint }) } });
+const fail = (code: string, status: number, message: string, hint?: string): GatewayResponse => json(status, { error: { code, message, ...(hint === undefined ? {} : { hint }) } });
 const unauthorized = (): GatewayResponse => fail("AUTH", 401, "还没有登录", "从登录页登录后再操作");
 const notFound = (message = "接口不存在"): GatewayResponse => fail("NOT_FOUND", 404, message);
 
@@ -89,14 +85,13 @@ async function session(ctx: Ctx): Promise<unknown> {
   const su = await ctx.state.session.currentUser({ scheme: "sso", headers: ctx.req.headers, cookies: ctx.req.cookies });
   const user = su === null ? null : consoleUserOf(ctx.state.users, su);
   const agent = ctx.state.agent.info;
-  const notice = agent.kind === "model"
-    ? `演示环境：数据与调用历史是编造的。智能体接了模型网关（${agent.model ?? ""}），写出来的协议同样要过编译器、要调试。`
-    : "演示环境：数据与调用历史是编造的；智能体是离线规则版，没有接模型网关。";
+  const prefix = ctx.state.platform.mode !== "intranet" ? "演示环境：数据与调用历史是编造的。" : "";
+  const notice = agent.kind === "model" ? `${prefix}智能体接了模型网关（${agent.model ?? ""}），写出来的协议同样要过编译器、要调试。` : `${prefix}智能体是离线规则版，没有接模型网关。`;
   // 单点登录（决策 D165）：页面按 configured 决定显示 SSO 按钮还是账号卡片；login 是跳转路径，devLogin 为真时显示内网账号输入框（D178）
   const configured = ctx.state.sso?.isConfigured() === true;
   const devAccounts = ctx.state.sso?.devLogin === undefined ? undefined : ctx.state.sso.devAccounts?.();
   const ssoOut = { configured, ...(configured ? { login: `${ctx.state.basePath}/console/api/sso/login` } : {}), ...(ctx.state.sso?.devLogin !== undefined ? { devLogin: true } : {}), ...(devAccounts === undefined || devAccounts.length === 0 ? {} : { devAccounts: [...devAccounts] }), ...(ctx.state.loginUrl === undefined ? {} : { loginUrl: ctx.state.loginUrl }) };
-  return { user, accounts: ctx.state.users, notice, agent, sso: ssoOut };
+  return { user, accounts: ctx.state.users, notice, agent, sso: ssoOut, mode: ctx.state.platform.mode };
 }
 
 async function login(ctx: Ctx): Promise<Raw> {
@@ -129,7 +124,8 @@ async function logout(ctx: Ctx): Promise<Raw> {
 }
 
 async function datasources(ctx: Ctx): Promise<unknown> {
-  const services = await listServices(ctx.state);
+  const all = await listServices(ctx.state);
+  const services = all.filter((service) => service.risk !== "confidential" || canAccessConfidential(ctx.user, service.ownerId));
   const count = new Map<string, number>();
   for (const service of services) {
     for (const datasource of service.datasources) count.set(datasource, (count.get(datasource) ?? 0) + 1);
@@ -146,14 +142,16 @@ async function datasources(ctx: Ctx): Promise<unknown> {
 async function services(ctx: Ctx): Promise<unknown> {
   const ds = str(ctx.query.ds);
   const stats = await callStats(ctx.state, 7);
-  const all = await listServices(ctx.state, stats);
-  return { services: ds === undefined ? all : all.filter((service) => service.datasources.includes(ds)) };
+  const all = await listServices(ctx.state, stats, actorOf(ctx.user));
+  const visible = all.filter((service) => service.risk !== "confidential" || canAccessConfidential(ctx.user, service.ownerId));
+  return { services: ds === undefined ? visible : visible.filter((service) => service.datasources.includes(ds)) };
 }
 
 async function detail(ctx: Ctx): Promise<unknown> {
   const stats = await callStats(ctx.state, 7);
   const found = await serviceDetail(ctx.state, actorOf(ctx.user), ctx.params.id ?? "", { version: qnum(ctx.query, "version"), stats });
   if (found === undefined) throw new DspError({ code: "NOT_FOUND", message: `服务不存在：${ctx.params.id}`, hint: "从列表里选一个服务，或先新建" });
+  if (found.facts.risk === "confidential" && !canAccessConfidential(ctx.user, found.service.ownerId)) throw confidentialDenied(found.service.ownerId);
   return found;
 }
 
@@ -191,25 +189,19 @@ async function disable(ctx: Ctx): Promise<Raw | ActionView<unknown>> {
 
 async function enable(ctx: Ctx): Promise<Raw | ActionView<unknown>> {
   const id = ctx.params.id ?? "";
-  return guarded(async () => {
-    const service = await ctx.state.runtime.registry.enable(id, actorOf(ctx.user));
-    return { ok: true, result: service, message: `已启用「${service.name}」。` };
-  });
+  return guarded(async () => { const service = await ctx.state.runtime.registry.enable(id, actorOf(ctx.user)); return { ok: true, result: service, message: `已启用「${service.name}」。` }; });
 }
 
 async function rollback(ctx: Ctx): Promise<Raw | ActionView<unknown>> {
   const id = ctx.params.id ?? "";
-  return guarded(async () => {
-    const result = await ctx.state.runtime.registry.rollback(id, actorOf(ctx.user));
-    return { ok: true, result, message: `已回退到 v${result.version}（之前是 v${result.previousVersion}）。` };
-  });
+  return guarded(async () => { const result = await ctx.state.runtime.registry.rollback(id, actorOf(ctx.user)); return { ok: true, result, message: `已回退到 v${result.version}（之前是 v${result.previousVersion}）。` }; });
 }
 
 async function runSchedule(ctx: Ctx): Promise<Raw | ActionView<unknown>> {
   const id = ctx.params.id ?? "";
   return guarded(async () => {
     const run = await ctx.state.runtime.runScheduled(id, num(ctx.body.index));
-    return { ok: true, result: run, message: run.status === "ok" ? `定时任务已手动触发，运行成功。` : `定时任务已触发，但运行失败：${run.message}` };
+    return { ok: true, result: run, message: run.status === "ok" ? "定时任务已手动触发，运行成功。" : `定时任务已触发，但运行失败：${run.message}` };
   });
 }
 
@@ -240,6 +232,7 @@ async function tryCall(ctx: Ctx): Promise<TryCallView> {
 
 async function preview(ctx: Ctx): Promise<unknown> {
   const xml = str(ctx.body.xml) ?? "";
+  await guardXmlConfidential(ctx.state, ctx.user, xml);
   const compiled = await ctx.state.compiler.compile(xml);
   return previewOf(xml, { errors: compiled.errors ?? [], warnings: compiled.warnings ?? [], facts: compiled.plan?.facts });
 }
@@ -247,6 +240,7 @@ async function preview(ctx: Ctx): Promise<unknown> {
 /** 调试运行：不经注册表、不写调用记录。被嵌套调用的协议取注册表里已激活的版本。 */
 async function debug(ctx: Ctx): Promise<unknown> {
   const xml = str(ctx.body.xml) ?? "";
+  await guardXmlConfidential(ctx.state, ctx.user, xml);
   const started = Date.now();
   const doc = loadXml(xml).doc;
   const steps = doc === undefined ? [] : stepsView(doc);
@@ -262,6 +256,7 @@ async function agentConverse(ctx: Ctx): Promise<unknown> {
   const message = str(ctx.body.message) ?? "";
   // 草稿解析（含数据源范围、澄清答案、澄清轮次，D181）收在 draft-parse.ts
   const draft = parseDraft(ctx.body.draft);
+  await guardDraftConfidential(ctx.state, ctx.user, draft);
   // 页面要流式进度（Accept: text/event-stream）：一路推 stage/text/artifact 事件，最后推 result（决策 D155）
   if ((ctx.req.headers.accept ?? "").includes("text/event-stream")) return { raw: streamConverse(ctx, message, draft) };
   // 经对话的执行方式（直接或内核账本）：请求号由页面给，重发时拿回同一个结果
@@ -384,7 +379,7 @@ async function audit(ctx: Ctx): Promise<unknown> {
   const type = qstr(q, "type");
   const events = await ctx.state.runtime.audit({
     serviceId: qstr(q, "serviceId"),
-    type: type === "save" || type === "activate" || type === "upgrade" || type === "rollback" || type === "disable" || type === "enable" ? type : undefined,
+    type: type === "save" || type === "activate" || type === "upgrade" || type === "rollback" || type === "disable" || type === "enable" || type === "delete" || type === "rename" ? type : undefined,
     limit: qnum(q, "limit") ?? 100,
   });
   return { audit: auditRows(ctx.state, events, names) };
@@ -441,6 +436,11 @@ const ROUTES: readonly Route[] = [
   { method: "POST", pattern: "/services/:id/enable", run: enable },
   { method: "POST", pattern: "/services/:id/rollback", run: rollback },
   { method: "POST", pattern: "/services/:id/run-schedule", run: runSchedule },
+  { method: "POST", pattern: "/services/:id/rename", run: (ctx) => import("./lifecycle-api.ts").then((m) => m.renameService(ctx.state, ctx.user, ctx.params.id ?? "", str(ctx.body.name))) },
+  { method: "POST", pattern: "/services/:id/delete", run: (ctx) => import("./lifecycle-api.ts").then((m) => m.deleteService(ctx.state, ctx.user, ctx.params.id ?? "")) },
+  { method: "POST", pattern: "/services/:id/versions/:version/delete", run: (ctx) => import("./lifecycle-api.ts").then((m) => m.deleteVersion(ctx.state, ctx.user, ctx.params.id ?? "", Number(ctx.params.version))) },
+  { method: "POST", pattern: "/services/:id/tests/delete", run: (ctx) => import("./test-cases-api.ts").then((m) => m.deleteTest(ctx.state, ctx.user, ctx.params.id ?? "", num(ctx.body.version), str(ctx.body.name))) },
+  { method: "POST", pattern: "/services/:id/tests/rename", run: (ctx) => import("./test-cases-api.ts").then((m) => m.renameTest(ctx.state, ctx.user, ctx.params.id ?? "", num(ctx.body.version), str(ctx.body.name), str(ctx.body.newName), str(ctx.body.newLabel))) },
   { method: "POST", pattern: "/call", run: tryCall },
   { method: "POST", pattern: "/preview", run: preview },
   { method: "POST", pattern: "/debug", run: debug },

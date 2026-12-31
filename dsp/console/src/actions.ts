@@ -4,6 +4,7 @@
  */
 import type { ServiceDetail } from "../../src/adapters/console/types.ts";
 import { api, describeError } from "./api.ts";
+import { go } from "./state.ts";
 import { confirm, errorCard, h, modal, riskTag, toast } from "./ui.ts";
 import { kv } from "./components.ts";
 import type { Child } from "./ui.ts";
@@ -129,4 +130,73 @@ export async function rollbackFlow(item: { id: string; name: string }, to: numbe
 /** 手动触发一次定时任务，用来验证配置；平时由调度器触发。 */
 export async function runScheduleFlow(item: { id: string; name: string }, refresh: Refresh): Promise<void> {
   await act(() => api.runSchedule(item.id), refresh);
+}
+
+/** 重命名展示名：只改列表/详情页显示，不改协议内容与调用方。 */
+export async function renameFlow(serviceId: string, currentName: string, refresh: Refresh): Promise<void> {
+  const input = h("input", { type: "text", value: currentName, "aria-label": "服务名称" });
+  input.style.width = "360px";
+  const errorBox = h("div", { class: "stack" });
+  const handle = modal({
+    title: "重命名服务",
+    body: [h("p", { class: "muted small" }, "只改展示名称，不改协议内容、接口路径与调用方。"), input, errorBox],
+    actions: [
+      { label: "取消", onClick: () => handle.close() },
+      {
+        label: "保存", kind: "primary",
+        onClick: async () => {
+          handle.setBusy(true);
+          try {
+            const result = await api.rename(serviceId, input.value);
+            handle.close();
+            toast(result.message);
+            await refresh();
+          } catch (err) {
+            const described = describeError(err);
+            errorBox.replaceChildren(errorCard({ code: described.code, message: described.title, hint: described.hint }));
+            handle.setBusy(false);
+          }
+        },
+      },
+    ],
+  });
+  input.focus();
+  input.select();
+}
+
+/** 删除整个服务（连同版本）：有依赖方会被服务端拒绝。 */
+export async function deleteServiceFlow(serviceId: string, name: string, refresh: Refresh): Promise<void> {
+  const ok = await confirm({
+    title: `删除服务「${name}」？`,
+    okLabel: "删除服务", okKind: "danger",
+    body: [h("p", null, "服务与它的全部版本都会被移除，接口、MCP 工具与定时任务立即失效，且不能恢复。"), h("p", { class: "muted small" }, `服务标识：${serviceId}。有服务嵌套依赖它时不能删除。`)],
+  });
+  if (!ok) return;
+  try {
+    toast((await api.deleteService(serviceId)).message);
+    go("#/services");
+  } catch (err) {
+    const described = describeError(err);
+    toast(described.hint === undefined ? described.title : `${described.title}。${described.hint}`, "danger");
+    await refresh();
+  }
+}
+
+/** 删除草稿或历史版本（生效版本不能删）。删的是当前正在看的版本时回到默认版本。 */
+export async function deleteVersionFlow(serviceId: string, version: number, current: boolean, refresh: Refresh): Promise<void> {
+  const ok = await confirm({
+    title: `删除版本 v${version}？`,
+    okLabel: "删除版本", okKind: "danger",
+    body: [h("p", null, "这个版本的协议、验收用例与历史记录都会移除，且不能恢复。")],
+  });
+  if (!ok) return;
+  try {
+    toast((await api.deleteVersion(serviceId, version)).message);
+    if (current) go(`#/service/${encodeURIComponent(serviceId)}`);
+    else await refresh();
+  } catch (err) {
+    const described = describeError(err);
+    toast(described.hint === undefined ? described.title : `${described.title}。${described.hint}`, "danger");
+    await refresh();
+  }
 }

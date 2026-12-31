@@ -125,7 +125,7 @@ export interface CallRecord {
   callerServiceId?: string;
 }
 
-export type AuditType = "save" | "activate" | "upgrade" | "rollback" | "disable" | "enable";
+export type AuditType = "save" | "activate" | "upgrade" | "rollback" | "disable" | "enable" | "delete" | "rename";
 
 /** 审计事件：只追加，不修改。写入失败时拒绝操作。 */
 export interface AuditEvent {

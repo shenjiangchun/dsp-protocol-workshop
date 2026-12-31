@@ -36,7 +36,9 @@ export interface SessionView {
   /** 现在装配的是哪一个对话智能体（离线规则版，还是接了模型网关的模型版）。 */
   agent: AgentInfo;
   /** 单点登录（决策 D165）：configured 时登录页显示 SSO 按钮，login 是发起跳转的路径；devLogin 为真时显示内网账号输入框（平台测试登录）；loginUrl 是未登录时前端登录跳转页要跳的登录页链接（决策 D179）。 */
-  sso?: { configured: boolean; login?: string; devLogin?: boolean; loginUrl?: string };
+  sso?: { configured: boolean; login?: string; devLogin?: boolean; loginUrl?: string; devAccounts?: string[] };
+  /** 部署形态：local 本机演示 / intranet 内网对接；决定页面文案（是否显示「演示账号」「演示环境」）。 */
+  mode?: "local" | "intranet";
 }
 
 export interface IssueView {
@@ -103,6 +105,8 @@ export interface ServiceListItem {
   name: string;
   description: string;
   ownerId: string;
+  /** 当前登录人是否有资格激活最新/待激活版本（列表按它隐藏点不开的动作、支持「待我激活」筛选）。 */
+  canActivate?: boolean;
   ownerName: string;
   activeVersion?: number;
   latestVersion: number;
@@ -357,7 +361,7 @@ export interface CallRow {
 }
 
 export interface AuditRow {
-  type: "save" | "activate" | "upgrade" | "rollback" | "disable" | "enable";
+  type: "save" | "activate" | "upgrade" | "rollback" | "disable" | "enable" | "delete" | "rename";
   serviceId: string;
   serviceName: string;
   version?: number;

@@ -116,8 +116,16 @@ describe("控制台：页面接口、MCP 入口与静态页面", () => {
     assert.match(detail.xml, /<protocol xmlns="urn:dsp:protocol:2" id="sales.region.summary">/);
     const contact = (user: string): Promise<boolean> => as(user, "GET", "/console/api/services/customer.contact.detail").then((reply) => (reply.body as { gate: { canActivate: boolean; reasons: string[] } }).gate.canActivate);
     assert.equal(await contact("alice"), false, "创建人不能激活须第二人的版本");
-    assert.equal(await contact("bob"), false, "没有评审角色的普通用户不能激活");
     assert.equal(await contact("carol"), true, "评审角色可以");
+    // 决策 D185：机密服务只对负责人、管理员、评审开放——bob（销售）看不到详情，列表里也不出现
+    const bobContact = await as("bob", "GET", "/console/api/services/customer.contact.detail");
+    assert.equal(bobContact.status, 403);
+    assert.match((bobContact.body as { error: { message: string } }).error.message, /无权查看或调试机密服务/);
+    const bobList = (await as("bob", "GET", "/console/api/services")).body as { services: Array<{ id: string }> };
+    assert.equal(bobList.services.some((item) => item.id === "customer.contact.detail"), false, "销售角色的列表不包含机密服务");
+    const contactXml = ((await as("alice", "GET", "/console/api/services/customer.contact.detail")).body as { xml: string }).xml;
+    const bobDebug = await as("bob", "POST", "/console/api/debug", { xml: contactXml, inputs: {} });
+    assert.equal(bobDebug.status, 403);
     const reasons = (await as("alice", "GET", "/console/api/services/customer.contact.detail")).body as { gate: { reasons: string[]; problems: string[]; hint?: string } };
     assert.deepEqual(reasons.gate.reasons, ["密级为机密"]);
     assert.deepEqual(reasons.gate.problems, ["激活人不能是创建人（alice）"]);

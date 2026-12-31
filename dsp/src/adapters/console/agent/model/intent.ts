@@ -63,8 +63,9 @@ const EXPLICIT_SERVICE = /(做|制作|搭建|写|建|创建|生成|开发|实现
 export function looksLikeInfoQuestion(text: string): boolean {
   const t = text.trim().replace(/[。.!！\s]+$/u, "");
   if (EXPLICIT_SERVICE.test(t)) return false;
-  if (/(有哪些|哪些表|哪些指标|是什么|是干嘛|干什么的?|干嘛的?|是多少|有多少|多少个)/.test(t)) return true;
-  return /[？?]$/.test(t) && /(哪些|什么|多少|怎么|为什么|吗|呢|是否|能否|能不能|如何)/.test(t);
+  if (/(有哪些|哪些表|哪些指标|是什么|有什么|什么表|什么指标|什么字段|是干嘛|干什么的?|干嘛的?|是多少|有多少|多少个)/.test(t)) return true;
+  // 问号句只收数据/能力类问法（“为什么中断了？”这类问对话过程的不拦，交给模型按上下文回答）
+  return /[？?]$/.test(t) && /(哪些|什么表|什么指标|什么字段|是什么|有什么|多少|是否|能否|能不能|可以查|能查)/.test(t);
 }
 
 const clipText = (text: string, max = 90): string => (text.length > max ? `${text.slice(0, max)}…` : text);

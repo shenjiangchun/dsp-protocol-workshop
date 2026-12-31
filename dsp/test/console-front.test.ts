@@ -51,6 +51,19 @@ test("页面源码：运行期依赖留在页面目录里，类型只从共享�
   assert.deepEqual(violations, [], violations.join("\n"));
 });
 
+test("新建页回复后回写服务端草稿（D189）：apply 统一采用 view.draft，纯文字分支也保存快照", () => {
+  const source = readFileSync(join(FRONT, "src/views/create.ts"), "utf8");
+  const start = source.indexOf("function apply(view: ConverseView)");
+  const end = source.indexOf("async function finish()", start);
+  assert.ok(start >= 0 && end > start);
+  const body = source.slice(start, end);
+  assert.match(body, /const body: HTMLElement\[\] = \[\]; draft = view\.draft;/, "apply 开头就回写 view.draft，所有分支（含纯文字）都生效");
+  assert.match(body, /\} else \{\s*body\.push\(bubble\(view\.reply\)\);\s*saveSnapshot\(\);/, "纯文字分支保存快照");
+  const chat = readFileSync(join(FRONT, "src/views/create-chat.ts"), "utf8");
+  assert.match(chat, /pendingView\?: ConverseView/, "没有协议时的澄清/确认卡片也进快照结构");
+  assert.match(chat, /hasXml \|\| hasPending/, "快照加载同时接受协议与待处理问题卡片");
+});
+
 test("页面入口引用的脚本与样式都存在", () => {
   const html = readFileSync(join(FRONT, "index.html"), "utf8");
   const refs = [...html.matchAll(/(?:src|href)="(\/console\/static\/[^"]+)"/g)].map((m) => m[1] ?? "");

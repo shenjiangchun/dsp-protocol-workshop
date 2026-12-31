@@ -283,6 +283,66 @@ describe("意图确认（D187）", () => {
     assert.equal(hasConfirmQuestion([{ ...bare, options: [{ value: "dw_sales", label: "营销数仓" }], purpose: undefined }]), false);
   });
 
+  it("I 选不用后的草稿：清确认状态、带回 history；下一句生成诉求正常走澄清而不是 answer-only", async () => {
+    const trackedState = tracked(base);
+    const clarifyMeta = {
+      done: [],
+      notDone: [],
+      questions: [
+        { id: "metric", question: "按哪个指标汇总？", kind: "single", options: [{ value: "sales_amt", label: "销售额" }], required: true },
+        { id: "period", question: "看多长时间？", kind: "single", options: [{ value: "6", label: "近 6 个月" }], required: true },
+        { id: "output", question: "输出成什么形态？", kind: "single", options: [{ value: "table", label: "表格" }], required: true },
+      ],
+    };
+    const clarifyReply = reply("先确认几个关键点才能写协议：", undefined, clarifyMeta);
+    const seen: string[] = [];
+    const client: MessagesClient & { requests: CompleteRequest[] } = {
+      requests: [],
+      async complete(req) {
+        const content = req.messages[0]?.content ?? "";
+        seen.push(content);
+        this.requests.push(req);
+        const text = seen.length === 1
+          ? "当前可以访问的表有 dws_sales_region_monthly（各大区月度销售宽表）。"
+          : content.includes("用户选择不生成数据服务")
+            ? "先确认几个关键点才能写协议："
+            : seen.length === 2
+              ? clarifyReply
+              : "因为你上一轮说要生成对这张表的数据服务，我在等你确认口径和时间范围。";
+        return { text, stopReason: "end_turn", tokensIn: 100, tokensOut: 200, elapsedMs: 2 };
+      },
+    };
+    const agent = createModelAgent({ client, model: "fake", style: "query" });
+
+    const first = await agent.converse(trackedState.state, "我有哪些表可以访问？", draftOf());
+    assert.equal(first.status, "confirm_generate");
+    const declined = await agent.converse(trackedState.state, "（按上面的回答继续）", { ...first.draft, answers: { confirm: "不用，只是问一下" } });
+    assert.equal(declined.xml, undefined);
+    assert.equal(declined.status, undefined);
+    assert.equal(declined.questions, undefined);
+    assert.equal(declined.draft.awaitingGenerateConfirm, undefined, "不用之后必须清掉等待确认状态");
+    assert.equal(declined.draft.pendingRequest, undefined);
+    assert.deepEqual(declined.draft.answers ?? {}, {}, "上一轮答案已清空");
+    assert.ok((declined.draft.history ?? []).some((entry) => entry.text.includes("我有哪些表可以访问")));
+    assert.ok((declined.draft.history ?? []).some((entry) => entry.role === "agent" && entry.text.includes("当前可以访问的表")));
+    const roundTrip = parseDraft(JSON.parse(JSON.stringify(declined.draft)) as unknown);
+    assert.equal(roundTrip.awaitingGenerateConfirm, undefined, "页面/HTTP 带回的草稿已无等待确认状态");
+    assert.equal(roundTrip.answers, undefined);
+
+    const next = await agent.converse(trackedState.state, "我想生成一个对 dwr_hisi_dts_baseinfo_f 表的数据服务", declined.draft);
+    assert.equal(next.status, "need_input", "下一句生成诉求应走澄清卡片");
+    assert.equal(next.xml, undefined);
+    assert.equal(next.questions?.length, 3);
+    assert.equal(next.draft.clarifyRounds, 1);
+    assert.match(seen[1] ?? "", /我想生成一个对 dwr_hisi_dts_baseinfo_f 表的数据服务/);
+    assert.doesNotMatch(seen[1] ?? "", /用户选择不生成数据服务/, "不再被上一轮“不用”当成不生成");
+    assert.match(seen[1] ?? "", /我有哪些表可以访问/);
+    const follow = await agent.converse(trackedState.state, "为什么中断了？", next.draft);
+    assert.equal(follow.xml, undefined);
+    assert.match(follow.reply, /上一轮说要生成对这张表的数据服务/);
+    assert.match(seen[2] ?? "", /我想生成一个对 dwr_hisi_dts_baseinfo_f 表的数据服务/);
+  });
+
   it("信息问句识别：明确要求生成的服务即使带“是多少/有哪些”也不拦；普通问句要拦", () => {
     assert.equal(looksLikeInfoQuestion("数据源3有哪些表？"), true);
     assert.equal(looksLikeInfoQuestion("查一下华东区近 6 个月的销售额是多少？"), true);
@@ -291,6 +351,7 @@ describe("意图确认（D187）", () => {
     assert.equal(looksLikeInfoQuestion("生成一个列出有哪些客户的服务"), false);
     assert.equal(looksLikeInfoQuestion("按客户汇总近 12 个月的销售额，取前 10 名"), false);
     assert.equal(looksLikeInfoQuestion("结果缓存 5 分钟"), false);
+    assert.equal(looksLikeInfoQuestion("为什么中断了？"), false, "问对话过程的疑问不拦，按上下文回答");
     assert.ok(confirmGate("数据源3有哪些表？").questions[0]?.question?.includes("数据源3有哪些表"));
   });
 

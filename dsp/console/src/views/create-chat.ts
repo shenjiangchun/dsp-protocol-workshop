@@ -200,10 +200,12 @@ export const timeText = (iso: string): string => {
 
 /** 未完成草稿的本地暂存（刷新/误关页面后恢复；键按服务分）。 */
 export interface DraftSnapshot {
-  xml: string;
+  xml?: string;
   draft: Draft;
   lastView?: ConverseView;
   understood: string[];
+  /** 澄清/确认卡片状态（D189）：没有协议时也能在刷新后恢复问题卡片。 */
+  pendingView?: ConverseView;
 }
 
 export function saveDraftSnapshot(key: string, snapshot: DraftSnapshot): void {
@@ -219,7 +221,10 @@ export function loadDraftSnapshot(key: string): DraftSnapshot | undefined {
     const raw = localStorage.getItem(`dsp-create-draft:${key}`);
     if (raw === null) return undefined;
     const parsed = JSON.parse(raw) as DraftSnapshot;
-    return typeof parsed?.xml === "string" && parsed.xml.includes("<protocol") ? parsed : undefined;
+    const hasXml = typeof parsed?.xml === "string" && parsed.xml.includes("<protocol");
+    const pending = parsed?.pendingView;
+    const hasPending = pending !== undefined && typeof pending.draft === "object" && pending.draft !== null && Array.isArray(pending.questions) && pending.questions.length > 0;
+    return hasXml || hasPending ? parsed : undefined;
   } catch {
     return undefined;
   }

@@ -175,16 +175,17 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
   let preview: PreviewView | undefined;
   let understood: string[] = [];
   let lastOk: { inputs: Record<string, unknown>; result: DebugView } | undefined;
-  let lastView: ConverseView | undefined;
+  let lastView: ConverseView | undefined, pendingView: ConverseView | undefined;
   const snapshotKey = serviceId ?? "new";
 
   function saveSnapshot(): void {
-    if (xml !== undefined && !finished) saveDraftSnapshot(snapshotKey, { xml, draft, ...(lastView === undefined ? {} : { lastView }), understood });
+    if (finished) return; if (xml === undefined && pendingView === undefined) { clearDraftSnapshot(snapshotKey); return; }
+    saveDraftSnapshot(snapshotKey, { ...(xml === undefined ? {} : { xml }), draft, ...(lastView === undefined ? {} : { lastView }), understood, ...(pendingView === undefined ? {} : { pendingView }) });
   }
 
   /** 清空当前草稿与上下文，并把右侧草稿区/完成栏一起重绘（避免界面还留着旧协议）。 */
   function resetDraftState(): void {
-    xml = undefined; preview = undefined; lastOk = undefined; lastView = undefined; understood = []; started = false; finished = false;
+    xml = undefined; preview = undefined; lastOk = undefined; lastView = undefined; pendingView = undefined; understood = []; started = false; finished = false;
     draft = { mods: {}, datasourceIds: [...selectedDs] };
     changesBox.replaceChildren(); changeCount.hidden = true; changeCount.textContent = "0"; debug.setProtocol([], []); suggest.replaceChildren();
     renderDraft(); updateFinish(); markSteps(0, 1);
@@ -389,24 +390,25 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
   }
 
   function apply(view: ConverseView): void {
-    const body: HTMLElement[] = [];
+    const body: HTMLElement[] = []; draft = view.draft;
+    // 每一轮回复都要回写服务端草稿（D189）：纯文字回答也要清掉 awaitingGenerateConfirm/pendingRequest、带回新 history
     // 澄清（决策 D163）与意图确认（决策 D187）：不生成协议时渲染问题卡片；必填答完才能提交，答案下一轮回传
     if ((view.status === "need_input" || view.status === "confirm_generate") && view.questions !== undefined && view.questions.length > 0) {
       // 草稿状态要留在页面里：用户不点卡片、直接打字（如“生成数据服务”）时下一轮仍带得上确认状态
-      draft = view.draft;
+      pendingView = view;
       started = true;
       body.push(bubble(view.reply));
       body.push(questionCard(view.questions, (answers) => void answerQuestions(view.draft, answers, view.status === "confirm_generate" ? "（确认了是否生成）" : undefined)));
       pushMessage("agent", body);
       renderSuggestions(view.suggestions);
+      saveSnapshot();
       return;
     }
+    pendingView = undefined;
     if (view.xml !== undefined) {
       // 协议变了，上一次调试通过就不算数了，要重新调试
       if (xml !== undefined && xml !== view.xml) lastOk = undefined;
-      lastView = view;
-      draft = view.draft;
-      xml = view.xml;
+      lastView = view; xml = view.xml;
       preview = view.preview;
       understood = [...understood, ...view.understood];
       body.push(bubble(view.reply));
@@ -421,6 +423,7 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
       if (view.preview?.issues.length) toast(`编译器报了 ${view.preview.issues.length} 处问题`, "warn");
     } else {
       body.push(bubble(view.reply));
+      saveSnapshot();
     }
     pushMessage("agent", body);
     renderSuggestions(view.suggestions);
@@ -460,17 +463,15 @@ export async function renderCreate(main: HTMLElement, params: URLSearchParams): 
   dirtyWindow.__dspCreateDirty = () => window.location.hash.startsWith("#/create") && !finished && (busy || xml !== undefined || started);
   const snapshot = loadDraftSnapshot(snapshotKey);
   if (snapshot !== undefined) {
-    draft = snapshot.draft;
-    xml = snapshot.xml;
-    understood = [...snapshot.understood];
-    lastView = snapshot.lastView;
-    started = true;
-    preview = await api.preview(xml).catch(() => undefined);
+    draft = snapshot.draft; xml = snapshot.xml;
+    understood = [...snapshot.understood]; lastView = snapshot.lastView; started = true;
+    preview = xml === undefined ? undefined : await api.preview(xml).catch(() => undefined);
     renderDraft();
     if (lastView !== undefined) renderChanges(lastView);
     updateFinish();
-    markSteps(1, 2);
+    markSteps(xml === undefined ? 0 : 1, xml === undefined ? 1 : 2);
     pushMessage("agent", [bubble("已恢复上次未完成的草稿（没有保存）。可以继续修改、重新调试后完成；或点「新对话」重新开始。")]);
+    if (snapshot.pendingView !== undefined) apply(snapshot.pendingView);
   } else {
     pushMessage("agent", [bubble(greeting)]);
     if (serviceId === null) {
